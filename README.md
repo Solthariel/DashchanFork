@@ -2,6 +2,11 @@
 
 Android client for imageboards.
 
+[![Последний релиз](https://img.shields.io/github/v/release/Solthariel/DashchanFork?label=%D1%80%D0%B5%D0%BB%D0%B8%D0%B7)](https://github.com/Solthariel/DashchanFork/releases/latest)
+[![Загрузки релиза](https://img.shields.io/github/downloads/Solthariel/DashchanFork/latest/DashchanFork-release.apk?label=%D0%B7%D0%B0%D0%B3%D1%80%D1%83%D0%B7%D0%BA%D0%B8%20%D1%80%D0%B5%D0%BB%D0%B8%D0%B7%D0%B0)](https://github.com/Solthariel/DashchanFork/releases/latest)
+![Android 4.1+](https://img.shields.io/badge/Android-4.1%2B-3ddc84?logo=android&logoColor=white)
+[![GPL-3.0](https://img.shields.io/badge/%D0%BB%D0%B8%D1%86%D0%B5%D0%BD%D0%B7%D0%B8%D1%8F-GPL--3.0-blue)](COPYING)
+
 Fork of [DashchanFork](https://github.com/TrixiEther/DashchanFork) by [TrixiEther](https://github.com/TrixiEther),
 which itself is a fork of [Dashchan](https://github.com/Mishiranu/Dashchan) by [Mishiranu](https://github.com/Mishiranu).
 This fork reworks the video player and builds FFmpeg and the 2ch and 4chan forums into the APK,
