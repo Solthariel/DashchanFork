@@ -6,6 +6,9 @@ import android.content.pm.ApplicationInfo;
 import android.graphics.Bitmap;
 import android.graphics.Point;
 import android.graphics.SurfaceTexture;
+import android.media.MediaCodecInfo;
+import android.media.MediaCodecList;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.ParcelFileDescriptor;
@@ -15,6 +18,8 @@ import android.view.Surface;
 import android.view.TextureView;
 import android.view.View;
 
+import com.mishiranu.dashchan.BuildConfig;
+import com.mishiranu.dashchan.C;
 import com.mishiranu.dashchan.content.Preferences;
 
 import chan.content.ChanManager;
@@ -29,6 +34,7 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.Semaphore;
 
@@ -40,6 +46,30 @@ public class VideoPlayer {
 		synchronized (VideoPlayer.class) {
 			if (loaded) {
 				return new Pair<>(true, null);
+			}
+			if (BuildConfig.BUNDLED_FFMPEG) {
+				// The player is compiled against bundled FFmpeg 8, libraries of the "webm" extension (FFmpeg 4.3)
+				// are not compatible with it. Bundled libraries are built for Android 5.0.
+				if (!C.API_LOLLIPOP) {
+					return new Pair<>(false, "Android 5.0+");
+				}
+				// Libraries are packaged into APK. Load dependencies explicitly in order:
+				// linker of old Android versions doesn't search application directory.
+				try {
+					for (String library : new String[] {"avutil", "swresample", "swscale", "avcodec", "avformat"}) {
+						System.loadLibrary(library);
+					}
+					Class<?> holderClass = Class.forName(Holder.class.getName(), true,
+							VideoPlayer.class.getClassLoader());
+					Field instanceField = holderClass.getDeclaredField("INSTANCE");
+					instanceField.setAccessible(true);
+					holder = (HolderInterface) instanceField.get(null);
+					loaded = true;
+					return new Pair<>(true, null);
+				} catch (Exception | LinkageError e) {
+					e.printStackTrace();
+					return new Pair<>(false, shortenMessage(context, null, e));
+				}
 			}
 			ChanManager.ExtensionItem extensionItem = ChanManager.getInstance()
 					.getLibraryExtension(ChanManager.EXTENSION_NAME_LIB_WEBM);
@@ -64,20 +94,24 @@ public class VideoPlayer {
 						return new Pair<>(true, null);
 					} catch (Exception | LinkageError e) {
 						e.printStackTrace();
-						String message = StringUtils.emptyIfNull(e.getMessage());
-						message = shortenMessagePath(context.getPackageCodePath(), message);
-						message = shortenMessagePath(dir, message);
-						if (message.endsWith("...")) {
-							message = message.substring(0, message.length() - 3);
-						} else if (message.endsWith(".")) {
-							message = message.substring(0, message.length() - 1);
-						}
-						return new Pair<>(false, message);
+						return new Pair<>(false, shortenMessage(context, dir, e));
 					}
 				}
 			}
 			return new Pair<>(false, null);
 		}
+	}
+
+	private static String shortenMessage(Context context, String dir, Throwable e) {
+		String message = StringUtils.emptyIfNull(e.getMessage());
+		message = shortenMessagePath(context.getPackageCodePath(), message);
+		message = shortenMessagePath(dir, message);
+		if (message.endsWith("...")) {
+			message = message.substring(0, message.length() - 3);
+		} else if (message.endsWith(".")) {
+			message = message.substring(0, message.length() - 1);
+		}
+		return message;
 	}
 
 	private static String shortenMessagePath(String path, String message) {
@@ -92,6 +126,78 @@ public class VideoPlayer {
 		}
 	}
 
+	// Must match HARDWARE_DECODER_* in player.c
+	private static final int HARDWARE_DECODER_H264 = 1;
+	private static final int HARDWARE_DECODER_HEVC = 2;
+	private static final int HARDWARE_DECODER_VP9 = 4;
+	private static final int HARDWARE_DECODER_AV1 = 8;
+
+	private static int hardwareDecoders = -1;
+
+	// Video codecs which have a real hardware decoder on this device. MediaCodec also offers software decoders
+	// (OMX.google.*, c2.android.*), they are slower than FFmpeg ones, so the player doesn't use them.
+	@SuppressWarnings("deprecation")
+	private static synchronized int getHardwareDecoders() {
+		if (hardwareDecoders < 0) {
+			int decoders = 0;
+			try {
+				int count = MediaCodecList.getCodecCount();
+				for (int i = 0; i < count; i++) {
+					MediaCodecInfo info;
+					String[] types;
+					try {
+						info = MediaCodecList.getCodecInfoAt(i);
+						if (info.isEncoder() || !isHardwareCodec(info)) {
+							continue;
+						}
+						types = info.getSupportedTypes();
+					} catch (RuntimeException e) {
+						// Broken codec entries exist on some devices, skip only them
+						continue;
+					}
+					for (String type : types) {
+						switch (type.toLowerCase(Locale.US)) {
+							case "video/avc": {
+								decoders |= HARDWARE_DECODER_H264;
+								break;
+							}
+							case "video/hevc": {
+								decoders |= HARDWARE_DECODER_HEVC;
+								break;
+							}
+							case "video/x-vnd.on2.vp9": {
+								decoders |= HARDWARE_DECODER_VP9;
+								break;
+							}
+							case "video/av01": {
+								// Hardware AV1 decoders appeared in Android 10 devices
+								if (C.API_Q) {
+									decoders |= HARDWARE_DECODER_AV1;
+								}
+								break;
+							}
+						}
+					}
+				}
+			} catch (Exception | LinkageError e) {
+				e.printStackTrace();
+				// Codec list is unavailable, try device decoders for old codecs as before
+				decoders = HARDWARE_DECODER_H264 | HARDWARE_DECODER_HEVC | HARDWARE_DECODER_VP9;
+			}
+			hardwareDecoders = decoders;
+		}
+		return hardwareDecoders;
+	}
+
+	private static boolean isHardwareCodec(MediaCodecInfo info) {
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+			return info.isHardwareAccelerated();
+		}
+		String name = info.getName().toLowerCase(Locale.US);
+		return !name.startsWith("omx.google.") && !name.startsWith("c2.android.") && !name.startsWith("c2.google.") &&
+				!name.contains(".sw.") && !name.endsWith(".sw") && !name.contains("ffmpeg") && !name.contains("avcodec");
+	}
+
 	public static boolean isLoaded() {
 		synchronized (VideoPlayer.class) {
 			return loaded;
@@ -102,6 +208,7 @@ public class VideoPlayer {
 		void onComplete(VideoPlayer player);
 		void onBusyStateChange(VideoPlayer player, boolean busy);
 		void onDimensionChange(VideoPlayer player);
+		void onDurationChange(VideoPlayer player);
 	}
 
 	public interface RangeCallback {
@@ -163,7 +270,8 @@ public class VideoPlayer {
 				}
 			}
 			if (initData != null) {
-				holder.init(initData.pointer, new NativeBridge(this), seekAnyFrame, Preferences.isVideoMultithreadedDecoding());
+				holder.init(initData.pointer, new NativeBridge(this), seekAnyFrame,
+						Preferences.isVideoMultithreadedDecoding(), getHardwareDecoders());
 				synchronized (this) {
 					this.initData = null;
 					if (consumed) {
@@ -269,7 +377,7 @@ public class VideoPlayer {
 		return !consumed && sessionData != null;
 	}
 
-	private final int[] summaryOutput = new int[3];
+	private final int[] summaryOutput = new int[6];
 
 	private boolean obtainSummary() {
 		if (isInitialized()) {
@@ -284,7 +392,7 @@ public class VideoPlayer {
 	}
 
 	public boolean isAudioPresent() {
-		return obtainSummary() ? summaryOutput[2] != 0 : null;
+		return obtainSummary() && summaryOutput[2] != 0;
 	}
 
 	public long getDuration() {
@@ -333,6 +441,12 @@ public class VideoPlayer {
 		}
 		if (listener != null) {
 			listener.onDimensionChange(this);
+		}
+	}
+
+	private void onDurationChange() {
+		if (listener != null && !consumed) {
+			listener.onDurationChange(this);
 		}
 	}
 
@@ -527,7 +641,7 @@ public class VideoPlayer {
 	}
 
 	private enum Message {PLAYBACK_COMPLETE, SIZE_CHANGED, START_SEEKING, END_SEEKING, START_BUFFERING, END_BUFFERING,
-		RETRY_SET_POSITION, REQUEST_RANGE}
+		RETRY_SET_POSITION, REQUEST_RANGE, DURATION_CHANGED}
 
 	private final Handler handler = new Handler(Looper.getMainLooper(), msg -> {
 		switch (Message.values()[msg.what]) {
@@ -567,6 +681,12 @@ public class VideoPlayer {
 			case REQUEST_RANGE: {
 				long position = (long) msg.obj;
 				requestRange(position);
+				return true;
+			}
+			case DURATION_CHANGED: {
+				// Real duration of truncated files (e.g. WebM with wrong header) is known after reading.
+				// Handler is created in a field initializer, so final fields are used through methods only.
+				onDurationChange();
 				return true;
 			}
 		}
@@ -637,6 +757,7 @@ public class VideoPlayer {
 		private static final int BRIDGE_MESSAGE_SIZE_CHANGED = 2;
 		private static final int BRIDGE_MESSAGE_START_SEEKING = 3;
 		private static final int BRIDGE_MESSAGE_END_SEEKING = 4;
+		private static final int BRIDGE_MESSAGE_DURATION_CHANGED = 5;
 
 		private final WeakReference<VideoPlayer> player;
 
@@ -678,6 +799,10 @@ public class VideoPlayer {
 						player.handler.sendEmptyMessage(Message.END_SEEKING.ordinal());
 						break;
 					}
+					case BRIDGE_MESSAGE_DURATION_CHANGED: {
+						player.handler.sendEmptyMessage(Message.DURATION_CHANGED.ordinal());
+						break;
+					}
 				}
 			}
 		}
@@ -685,7 +810,8 @@ public class VideoPlayer {
 
 	private interface HolderInterface {
 		long preInit(int fd);
-		void init(long pointer, Object nativeBridge, boolean seekAnyFrame, boolean videoMultithreadedDecoding);
+		void init(long pointer, Object nativeBridge, boolean seekAnyFrame, boolean videoMultithreadedDecoding,
+				int hardwareDecoders);
 		void destroy(long pointer, boolean initOnly);
 
 		int getErrorCode(long pointer);
@@ -729,7 +855,8 @@ public class VideoPlayer {
 		}
 
 		@Override public native long preInit(int fd);
-		@Override public native void init(long pointer, Object nativeBridge, boolean seekAnyFrame, boolean videoMultithreadedDecoding);
+		@Override public native void init(long pointer, Object nativeBridge, boolean seekAnyFrame,
+				boolean videoMultithreadedDecoding, int hardwareDecoders);
 		@Override public native void destroy(long pointer, boolean initOnly);
 
 		@Override public native int getErrorCode(long pointer);

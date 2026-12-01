@@ -150,8 +150,11 @@ public class ChanLocator implements Chan.Linked {
 	}
 
 	@Public
-	public static ChanLocator get(Object object) {
-		return ((Chan.Linked) object).get().locator;
+	// The same generic signature as in the API of extensions (Dashchan-Library): sources of forums
+	// compiled into the client rely on it. Erasure is the same, so packages of extensions are not affected.
+	@SuppressWarnings("unchecked")
+	public static <T extends ChanLocator> T get(Object object) {
+		return (T) ((Chan.Linked) object).get().locator;
 	}
 
 	@Public
@@ -449,6 +452,18 @@ public class ChanLocator implements Chan.Linked {
 			}
 		}
 		return host;
+	}
+
+	// Called for forums compiled into the client. A domain saved by an older version (e.g. restored from a backup)
+	// may be retired since then: such domains are declared as convertable, so the default one is used instead.
+	final void resetRetiredPreferredHost() {
+		String host = Preferences.getDomainUnhandled(get());
+		if (!StringUtils.isEmpty(host)) {
+			Integer hostType = hosts.get(host);
+			if (hostType != null && hostType == HOST_TYPE_CONVERTABLE) {
+				Preferences.setDomainUnhandled(get(), "");
+			}
+		}
 	}
 
 	public final void setPreferredHost(String host) {

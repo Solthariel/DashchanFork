@@ -420,6 +420,13 @@ public class ReadUpdateTask extends HttpHolderTask<Void, Pair<ErrorItem, ReadUpd
 		}
 	}
 
+	// Decoding libraries are packaged into the client when it's built with them: the player doesn't use
+	// the package of the libraries then, so it's not offered for installation.
+	// Forums compiled into the client are listed as installed and are not offered either.
+	private static boolean isInstallOffered(String extensionName) {
+		return !(BuildConfig.BUNDLED_FFMPEG && ChanManager.EXTENSION_NAME_LIB_WEBM.equals(extensionName));
+	}
+
 	private static void handleInstallItems(Response response, String extensionName,
 			HashMap<String, ApplicationItem> installDataMap, JSONArray packagesArray, DataVersion dataVersion,
 			ApplicationItem installApplicationItem) throws JSONException {
@@ -543,12 +550,20 @@ public class ReadUpdateTask extends HttpHolderTask<Void, Pair<ErrorItem, ReadUpd
 		Chan chan = Chan.getFallback();
 		LinkedHashMap<TargetUri, HashSet<String>> targets = new LinkedHashMap<>();
 		HashMap<TargetUri, String> requestedScheme = new HashMap<>();
-		{
-			Uri uri = Uri.parse(BuildConfig.URI_UPDATES);
+		// The first repository describes this client, the second one is the list of extensions
+		// available for installation. An installed extension is updated from its own repository.
+		String[] clientUris = {BuildConfig.URI_UPDATES, BuildConfig.URI_EXTENSIONS};
+		for (int i = 0; i < clientUris.length; i++) {
+			Uri uri = Uri.parse(clientUris[i]);
 			TargetUri targetUri = new TargetUri(uri);
-			HashSet<String> extensionNames = new HashSet<>();
-			extensionNames.add(ChanManager.EXTENSION_NAME_CLIENT);
-			targets.put(targetUri, extensionNames);
+			HashSet<String> extensionNames = targets.get(targetUri);
+			if (extensionNames == null) {
+				extensionNames = new HashSet<>();
+				targets.put(targetUri, extensionNames);
+			}
+			if (i == 0) {
+				extensionNames.add(ChanManager.EXTENSION_NAME_CLIENT);
+			}
 			String scheme = uri.getScheme();
 			if (!StringUtils.isEmpty(scheme)) {
 				requestedScheme.put(targetUri, scheme);
@@ -755,7 +770,7 @@ public class ReadUpdateTask extends HttpHolderTask<Void, Pair<ErrorItem, ReadUpd
 							if (ChanManager.EXTENSION_NAME_META.equals(extensionName)) {
 								continue;
 							}
-							if (!updateDataMap.containsKey(extensionName)) {
+							if (!updateDataMap.containsKey(extensionName) && isInstallOffered(extensionName)) {
 								JSONArray packagesArray = response.jsonObject.getJSONArray(extensionName);
 								handleInstallItems(response, extensionName, installDataMap,
 										packagesArray, DataVersion.LEGACY, null);
@@ -769,7 +784,7 @@ public class ReadUpdateTask extends HttpHolderTask<Void, Pair<ErrorItem, ReadUpd
 							for (int i = 0; i < jsonArray.length(); i++) {
 								JSONObject jsonObject = jsonArray.getJSONObject(i);
 								ApplicationItem extractedItem = ApplicationItem.fromJsonV1(jsonObject);
-								if (!updateDataMap.containsKey(extractedItem.name)) {
+								if (!updateDataMap.containsKey(extractedItem.name) && isInstallOffered(extractedItem.name)) {
 									JSONArray packagesArray = jsonObject.getJSONArray("packages");
 									handleInstallItems(response, extractedItem.name, installDataMap,
 											packagesArray, DataVersion.V1, extractedItem);

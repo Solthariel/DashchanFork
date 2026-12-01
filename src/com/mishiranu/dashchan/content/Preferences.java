@@ -1291,7 +1291,8 @@ public class Preferences {
 	}
 
 	public static final String KEY_USE_VIDEO_PLAYER = "use_video_player";
-	public static final boolean DEFAULT_USE_VIDEO_PLAYER = false;
+	// Decoding libraries are packaged into the client, so the player works out of the box
+	public static final boolean DEFAULT_USE_VIDEO_PLAYER = true;
 
 	public static boolean isUseVideoPlayer() {
 		return PREFERENCES.getBoolean(KEY_USE_VIDEO_PLAYER, DEFAULT_USE_VIDEO_PLAYER);
@@ -1364,7 +1365,8 @@ public class Preferences {
 	}
 
 	public static final String KEY_VIDEO_MULTITHREADED_DECODING = "video_multithreaded_decoding";
-	public static final boolean DEFAULT_VIDEO_MULTITHREADED_DECODING = false;
+	// Single thread is too slow for HD H.264 on most devices
+	public static final boolean DEFAULT_VIDEO_MULTITHREADED_DECODING = true;
 
 	public static boolean isVideoMultithreadedDecoding(){
 		return PREFERENCES.getBoolean(KEY_VIDEO_MULTITHREADED_DECODING, DEFAULT_VIDEO_MULTITHREADED_DECODING);

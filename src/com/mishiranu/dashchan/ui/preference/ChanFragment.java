@@ -248,17 +248,20 @@ public class ChanFragment extends PreferenceFragment implements FragmentHandler.
 					Preferences.DEFAULT_HIDE_AI_POSTS, R.string.hide_ai_posts, 0);
 		}
 
-		addHeader(R.string.additional);
-		addButton(R.string.uninstall_extension, 0).setOnClickListener(p -> {
-			Chan innerChan = Chan.get(chanName);
-			if (innerChan.name != null) {
-				@SuppressWarnings("deprecation")
-				Intent intent = new Intent(Intent.ACTION_UNINSTALL_PACKAGE)
-						.setData(Uri.parse("package:" + innerChan.packageName))
-						.putExtra(Intent.EXTRA_RETURN_RESULT, true);
-				startActivity(intent);
-			}
-		});
+		if (!ChanManager.getInstance().isBuiltInChan(chanName)) {
+			// A forum compiled into the client has no package: the button would uninstall the client itself
+			addHeader(R.string.additional);
+			addButton(R.string.uninstall_extension, 0).setOnClickListener(p -> {
+				Chan innerChan = Chan.get(chanName);
+				if (innerChan.name != null && !ChanManager.getInstance().isBuiltInChan(innerChan.name)) {
+					@SuppressWarnings("deprecation")
+					Intent intent = new Intent(Intent.ACTION_UNINSTALL_PACKAGE)
+							.setData(Uri.parse("package:" + innerChan.packageName))
+							.putExtra(Intent.EXTRA_RETURN_RESULT, true);
+					startActivity(intent);
+				}
+			});
+		}
 	}
 
 	@Override

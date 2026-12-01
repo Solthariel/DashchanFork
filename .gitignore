@@ -3,7 +3,9 @@
 !/.gitignore
 !/AndroidManifest.xml
 !/build.gradle
+!/CHANGES-video-fixes.md
 !/COPYING
+!/extensions
 !/gradle
 !/gradle.properties
 !/gradlew
@@ -16,5 +18,8 @@
 !/proguard-rules.pro
 !/README.md
 !/res
+!/scripts
+!/signing
+!/.github
 !/src
 !/update

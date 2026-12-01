@@ -144,7 +144,9 @@ public class TextFragment extends BaseListFragment {
 		switch (Type.valueOf(requireArguments().getString(EXTRA_TYPE))) {
 			case CHANGELOG: {
 				outState.putParcelable(EXTRA_ERROR_ITEM, errorItem);
-				outState.putParcelableArrayList(EXTRA_CHANGELOG_ENTRIES, new ArrayList<>(changelogEntries));
+				// Entries are null while the changelog is being read and when it's not available
+				outState.putParcelableArrayList(EXTRA_CHANGELOG_ENTRIES,
+						changelogEntries != null ? new ArrayList<>(changelogEntries) : null);
 				break;
 			}
 		}

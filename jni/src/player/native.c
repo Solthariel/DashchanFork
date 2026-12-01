@@ -7,8 +7,9 @@ jlong JCALL(preInit)(JNIEnv * env, UNUSED jobject this, jint fd) {
 	return preInit(env, fd);
 }
 
-void JCALL(init)(JNIEnv * env, UNUSED jobject this, jlong pointer, jobject nativeBridge, jboolean seekAnyFrame , jboolean videoMultithreadedDecoding) {
-	init(env, pointer, nativeBridge, seekAnyFrame, videoMultithreadedDecoding);
+void JCALL(init)(JNIEnv * env, UNUSED jobject this, jlong pointer, jobject nativeBridge, jboolean seekAnyFrame,
+		jboolean videoMultithreadedDecoding, jint hardwareDecoders) {
+	init(env, pointer, nativeBridge, seekAnyFrame, videoMultithreadedDecoding, hardwareDecoders);
 }
 
 void JCALL(destroy)(JNIEnv * env, UNUSED jobject this, jlong pointer, jboolean initOnly) {

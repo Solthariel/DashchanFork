@@ -77,8 +77,11 @@ public class ChanMarkup implements Chan.Linked {
 	}
 
 	@Public
-	public static ChanMarkup get(Object object) {
-		return ((Chan.Linked) object).get().markup;
+	// The same generic signature as in the API of extensions (Dashchan-Library): sources of forums
+	// compiled into the client rely on it. Erasure is the same, so packages of extensions are not affected.
+	@SuppressWarnings("unchecked")
+	public static <T extends ChanMarkup> T get(Object object) {
+		return (T) ((Chan.Linked) object).get().markup;
 	}
 
 	@Public public static final int TAG_BOLD = 0x00000001;

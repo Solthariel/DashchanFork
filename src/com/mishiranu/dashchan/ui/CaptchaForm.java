@@ -117,10 +117,6 @@ public class CaptchaForm implements View.OnClickListener, View.OnLongClickListen
 			return 0;
 		}
 
-		public Bitmap getImage() {
-			return image;
-		}
-
 		@Override
 		public void writeToParcel(Parcel dest, int flags) {
 			dest.writeParcelable(image, flags);

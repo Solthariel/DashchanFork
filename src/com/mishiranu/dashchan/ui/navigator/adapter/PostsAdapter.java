@@ -346,35 +346,6 @@ public class PostsAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder>
 		}
 	}
 
-	public boolean clearDeletedPosts() {
-		boolean removed = false;
-		Iterator<PostItem> iterator = postItemsMap.values().iterator();
-		while (iterator.hasNext()) {
-			PostItem postItem = iterator.next();
-			if (postItem.isDeleted()) {
-				if (!removed) {
-					removed = true;
-					cancelPreloading();
-				}
-				for (PostNumber referenceTo : postItem.getReferencesTo()) {
-					PostItem referenced = postItemsMap.get(referenceTo);
-					if (referenced != null) {
-						referenced.removeReferenceFrom(postItem.getPostNumber());
-					}
-				}
-				gallerySet.remove(postItem.getPostNumber());
-				iterator.remove();
-			}
-		}
-		if (removed) {
-			postNumbers.clear();
-			postNumbers.addAll(postItemsMap.keySet());
-			Collections.sort(postNumbers);
-			notifyDataSetChanged();
-		}
-		return removed;
-	}
-
 	public boolean hasOldPosts() {
 		return getItemCount() >= 2 && getItem(0).isCyclical() && getItem(1).isDeleted();
 	}

@@ -111,8 +111,9 @@ public abstract class FirewallResolver {
 
 		Chan getChan();
 
+		// The same generic signature as in the API of extensions (Dashchan-Library), erasure is the same
 		@Public
-		ChanConfiguration getChanConfiguration();
+		<T extends ChanConfiguration> T getChanConfiguration();
 
 		@Public
 		Identifier getIdentifier();

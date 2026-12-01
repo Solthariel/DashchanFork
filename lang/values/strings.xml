@@ -67,7 +67,6 @@
 	<string name="changelog">Changelog</string>
 	<string name="check_for_updates">Check for updates</string>
 	<string name="check_on_startup">Check on startup</string>
-	<string name="choose">Choose</string>
 	<string name="clear">Clear</string>
 	<string name="clear_cache">Clear cache</string>
 	<string name="clear_deleted">Clear deleted</string>
@@ -137,7 +136,6 @@
 	<string name="download_file">Download file</string>
 	<string name="download_files">Download files</string>
 	<string name="download_path">Download path</string>
-	<string name="downloading">Downloading</string>
 	<string name="downloading_audio">Downloading audio</string>
 	<string name="downloading_number_of_number__format">Downloading %1$d of %2$d</string>
 	<string name="downloads">Downloads</string>
@@ -155,7 +153,6 @@
 	<string name="expanded_screen">Expanded screen</string>
 	<string name="expires">Expires</string>
 	<string name="extension_error">Extension error</string>
-	<string name="extension_name__format">Extension %s</string>
 	<string name="favorite_boards">Favorite boards</string>
 	<string name="favorite_threads">Favorite threads</string>
 	<string name="favorite_threads_order">Favorite threads order</string>
@@ -240,7 +237,6 @@
 	<string name="loading__ellipsis">Loading…</string>
 	<string name="local_archive">Local archive</string>
 	<string name="lock_navigation">Lock navigation</string>
-	<string name="main_application">Main application</string>
 	<string name="make_home_page">Make home page</string>
 	<string name="make_threadshot">Make threadshot</string>
 	<string name="manage_cookies">Manage cookies</string>
@@ -278,7 +274,6 @@
 	<string name="no_information">No information</string>
 	<string name="no_matches_found">No matches found</string>
 	<string name="no_rules_defined">No rules defined</string>
-	<string name="not_downloaded">Not downloaded</string>
 	<string name="not_found">Not found</string>
 	<string name="notify_when_download_is_completed">Notify when download is completed</string>
 	<string name="notify_when_download_is_completed__summary">Will show \"Heads-Up\" notification</string>
@@ -363,7 +358,6 @@
 	<string name="posting">Posting</string>
 	<string name="posts">Posts</string>
 	<string name="posts_list">Posts list</string>
-	<string name="posts_sent">Posts sent</string>
 	<string name="posts_with_files__genitive">Posts with files</string>
 	<string name="posts_with_same_name">Posts with the same name</string>
 	<string name="preferences">Preferences</string>
@@ -489,7 +483,6 @@
 	<string name="thread_is_closed">Thread is closed</string>
 	<string name="thread_will_be_deleted_from_cache__sentence">The thread will be deleted from cache.</string>
 	<string name="threads">Threads</string>
-	<string name="threads_created">Threads created</string>
 	<string name="threads_list">Threads list</string>
 	<string name="threads_view">Threads view</string>
 	<string name="threads_will_be_deleted__sentence">The following threads will be deleted.</string>
@@ -518,7 +511,7 @@
 	<string name="updates">Updates</string>
 	<string name="updates_available__genitive">Updates available</string>
 	<string name="use_built_in_video_player">Use built-in video player</string>
-	<string name="use_built_in_video_player__summary">Play WebM video attachments</string>
+	<string name="use_built_in_video_player__summary">Play video attachments: WebM, MP4, MKV</string>
 	<string name="use_forum_settings">Use forum settings</string>
 	<string name="use_gms_security_provider">Use GMS security provider</string>
 	<string name="use_gms_security_provider__summary">Google Play Services security provider adds support for newer

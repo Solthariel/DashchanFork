@@ -49,9 +49,14 @@ public final class HttpRequest {
 		// Remove this method and simplify default redirect handlers after updating
 		// alterchan chaosach haibane kurisach onechanca owlchan synch tiretirech
 		// Added: 18.10.20 01:50
+		// The method has a default implementation like in the API of extensions (Dashchan-Library), where it
+		// doesn't exist: handlers compiled with the client implement onRedirect only. HttpClient calls
+		// this method only when a handler of an old extension has no onRedirect.
 		@Public
-		Action onRedirectReached(int responseCode, Uri requestedUri, Uri redirectedUri, HttpHolder holder)
-				throws HttpException;
+		default Action onRedirectReached(int responseCode, Uri requestedUri, Uri redirectedUri, HttpHolder holder)
+				throws HttpException {
+			return Action.CANCEL;
+		}
 
 		@Public
 		RedirectHandler NONE = new RedirectHandler() {

@@ -178,18 +178,6 @@ public class ExifData {
 		return null;
 	}
 
-	public ExifData mergeTo(ExifData exifData) {
-		if (exifData == null || exifData.exif == null || exifData.exif.isEmpty()) {
-			return this;
-		} else if (exif == null || exif.isEmpty()) {
-			return exifData;
-		} else {
-			LinkedHashMap<String, String> exif = new LinkedHashMap<>(exifData.exif);
-			exif.putAll(this.exif);
-			return new ExifData(Collections.unmodifiableMap(exif));
-		}
-	}
-
 	private static String extractIfdString(byte[] exifBytes, int offset, int format) {
 		if (format == 2 && offset >= 0 && exifBytes.length > offset && exifBytes[offset] != 0x00) {
 			for (int i = offset; i < exifBytes.length; i++) {

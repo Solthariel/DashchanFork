@@ -54,7 +54,6 @@
     <string name="changelog">Changelog</string>
     <string name="check_for_updates">Controlla aggiornamenti</string>
     <string name="check_on_startup">Controlla all\'avvio</string>
-    <string name="choose">Scegli</string>
     <string name="clear">Svuota</string>
     <string name="clear_cache">Svuota cache</string>
     <string name="clear_deleted">Rimuovi eliminati</string>
@@ -114,7 +113,6 @@
     <string name="download_file">Scarica file</string>
     <string name="download_files">Scarica file</string>
     <string name="download_path">Percorso download</string>
-    <string name="downloading">Download</string>
     <string name="downloading_audio">Download audio</string>
     <string name="downloading_number_of_number__format">Download in corso: %1$d di %2$d</string>
     <string name="downloads">Download</string>
@@ -132,7 +130,6 @@
     <string name="expanded_screen">Schermo esteso</string>
     <string name="expires">Scade</string>
     <string name="extension_error">Errore estensione</string>
-    <string name="extension_name__format">Estensione %s</string>
     <string name="favorite_boards">Board preferite</string>
     <string name="favorite_threads">Thread preferiti</string>
     <string name="favorite_threads_order">Ordine thread preferiti</string>
@@ -210,7 +207,6 @@
     <string name="loading__ellipsis">Caricamento…</string>
     <string name="local_archive">Archivio locale</string>
     <string name="lock_navigation">Blocca navigazione</string>
-    <string name="main_application">Applicazione principale</string>
     <string name="make_home_page">Imposta come pagina iniziale</string>
     <string name="make_threadshot">Cattura thread</string>
     <string name="manage_cookies">Gestisci cookie</string>
@@ -245,7 +241,6 @@
     <string name="no_information">Nessuna informazione</string>
     <string name="no_matches_found">Nessuna corrispondenza trovata</string>
     <string name="no_rules_defined">Nessuna regola definita</string>
-    <string name="not_downloaded">Non scaricato</string>
     <string name="not_found">Non trovato</string>
     <string name="notify_when_download_is_completed">Notifica quando il download è completo</string>
     <string name="notify_when_download_is_completed__summary">Mostrerà una notifica al completamento</string>
@@ -325,7 +320,6 @@
     <string name="posting">Invio</string>
     <string name="posts">Post</string>
     <string name="posts_list">Lista post</string>
-    <string name="posts_sent">Post inviati</string>
     <string name="posts_with_files__genitive">Post con file</string>
     <string name="posts_with_same_name">Post con lo stesso nome</string>
     <string name="preferences">Preferenze</string>
@@ -437,7 +431,6 @@
     <string name="thread_doesnt_exist">Il thread non esiste</string>
     <string name="thread_is_closed">Thread chiuso</string>
     <string name="threads">Thread</string>
-    <string name="threads_created">Thread creati</string>
     <string name="threads_list">Lista thread</string>
     <string name="threads_will_be_deleted__sentence">I seguenti thread saranno cancellati.</string>
     <string name="thumbnail_scale">Dimensione anteprima</string>
@@ -463,7 +456,7 @@
     <string name="updates">Aggiornamenti</string>
     <string name="updates_available__genitive">Aggiornamenti disponibili</string>
     <string name="use_built_in_video_player">Usa il player video interno</string>
-    <string name="use_built_in_video_player__summary">Riproduci allegati video WebM</string>
+    <string name="use_built_in_video_player__summary">Riproduci allegati video: WebM, MP4, MKV</string>
     <string name="use_gms_security_provider">Usa provider sicurezza GMS</string>
     <string name="use_gms_security_provider__summary">Il provider di sicurezza di Google Play Services aggiunge il
         supporto alla nuova

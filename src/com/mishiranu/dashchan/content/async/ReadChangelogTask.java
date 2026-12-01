@@ -1,21 +1,19 @@
 package com.mishiranu.dashchan.content.async;
 
-import android.net.Uri;
+import android.content.res.AssetManager;
 import android.os.Parcel;
 import android.os.Parcelable;
 import android.util.Pair;
-import chan.content.Chan;
-import chan.http.HttpClient;
-import chan.http.HttpException;
-import chan.http.InetSocket;
-import com.mishiranu.dashchan.BuildConfig;
+import chan.util.StringUtils;
+import com.mishiranu.dashchan.content.MainApplication;
 import com.mishiranu.dashchan.content.model.ErrorItem;
-import com.mishiranu.dashchan.content.net.SubversionProtocol;
+import java.io.ByteArrayOutputStream;
+import java.io.FileNotFoundException;
 import java.io.IOException;
+import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -42,20 +40,15 @@ public class ReadChangelogTask extends ExecutorTask<Void, Pair<ErrorItem, List<R
 				this.date = date;
 			}
 
+			// "3.1.2" -> "3.1", "3.1.4-experimental-1.6.2" -> "3.1.4-experimental-1.6".
+			// The prefix of experimental versions is kept: a version and its patch versions get into the same
+			// group, and the header of the group shows the full name instead of a bare "1.6".
 			public String getMajorMinor() {
-				if (name.contains(PREFIX_EXPERIMENTAL_VERSION)) {
-					return getExperimentalMajorMinor();
-				}
-				int index = name.indexOf('.');
-				index = name.indexOf('.', index + 1);
-				return index >= 0 ? name.substring(0, index) : name;
-			}
-
-			private String getExperimentalMajorMinor() {
-				String experimentalName = name.replace(PREFIX_EXPERIMENTAL_VERSION, "");
-				int index = experimentalName.indexOf('.');
-				index = experimentalName.indexOf('.', index + 1);
-				return index >= 0 ? experimentalName.substring(0, index) : name;
+				String prefix = name.startsWith(PREFIX_EXPERIMENTAL_VERSION) ? PREFIX_EXPERIMENTAL_VERSION : "";
+				String version = name.substring(prefix.length());
+				int index = version.indexOf('.');
+				index = index >= 0 ? version.indexOf('.', index + 1) : -1;
+				return prefix + (index >= 0 ? version.substring(0, index) : version);
 			}
 		}
 
@@ -133,96 +126,79 @@ public class ReadChangelogTask extends ExecutorTask<Void, Pair<ErrorItem, List<R
 		this.locales = locales;
 	}
 
-	private static String decodeDiffToString(byte[] svnDiff) throws IOException {
-		byte[] decoded;
-		try {
-			decoded = SubversionProtocol.applyDiff(null, svnDiff);
-		} catch (IllegalArgumentException e) {
-			Throwable cause = e.getCause();
-			if (cause instanceof IOException) {
-				throw (IOException) cause;
-			} else {
-				throw new IOException(e);
+	// Changelogs are packaged into APK from "metadata" directory at build time (see build.gradle),
+	// so they are available without network. GitHub removed Subversion protocol used before in 2024.
+	private static final String ASSETS_DIRECTORY = "changelog";
+
+	private static String readAsset(AssetManager assets, String path) throws IOException {
+		try (InputStream input = assets.open(path)) {
+			ByteArrayOutputStream output = new ByteArrayOutputStream();
+			byte[] buffer = new byte[4096];
+			int count;
+			while ((count = input.read(buffer)) >= 0) {
+				output.write(buffer, 0, count);
 			}
+			return new String(output.toByteArray(), "UTF-8");
+		} catch (FileNotFoundException e) {
+			return null;
 		}
-		return decoded != null ? new String(decoded) : null;
 	}
 
 	@Override
-	protected Pair<ErrorItem, List<Entry>> run() throws InterruptedException {
-		Uri githubUri = Chan.getFallback().locator.setSchemeIfEmpty(Uri.parse(BuildConfig.GITHUB_URI_METADATA), null);
-		String metadataPath = BuildConfig.GITHUB_PATH_METADATA;
+	protected Pair<ErrorItem, List<Entry>> run() {
+		AssetManager assets = MainApplication.getInstance().getAssets();
 		try {
-			HashMap<String, byte[]> metadataFiles = SubversionProtocol.listGithubFiles(githubUri, metadataPath);
-			if (isCancelled()) {
-				return null;
-			}
 			HashSet<String> metadataDirs = new HashSet<>();
-			for (HashMap.Entry<String, byte[]> entry : metadataFiles.entrySet()) {
-				if (entry.getValue() == null) {
-					metadataDirs.add(entry.getKey());
+			String[] metadataFiles = assets.list(ASSETS_DIRECTORY);
+			if (metadataFiles != null) {
+				for (String name : metadataFiles) {
+					// Directories of locales have no extension, unlike "versions.json"
+					if (!name.contains(".")) {
+						metadataDirs.add(name);
+					}
 				}
 			}
-			if (metadataDirs.isEmpty()) {
+			String versionsFile = readAsset(assets, ASSETS_DIRECTORY + "/versions.json");
+			if (metadataDirs.isEmpty() || versionsFile == null) {
 				return new Pair<>(new ErrorItem(ErrorItem.Type.UNKNOWN), null);
 			}
-			byte[] versionsFile = metadataFiles.get("versions.json");
-			if (versionsFile == null) {
-				return new Pair<>(new ErrorItem(ErrorItem.Type.UNKNOWN), null);
-			}
-			JSONArray versionsArray = new JSONObject(decodeDiffToString(versionsFile)).getJSONArray("versions");
+			JSONArray versionsArray = new JSONObject(versionsFile).getJSONArray("versions");
 
-			ArrayList<String> downloadLocales = new ArrayList<>();
+			ArrayList<String> changelogLocales = new ArrayList<>();
 			for (Locale locale : locales) {
 				String language = locale.getLanguage();
 				String country = locale.getCountry();
-				String languageCountry = country != null ? language + "-" + country : language;
-				if (metadataDirs.contains(languageCountry)) {
-					downloadLocales.add(languageCountry);
+				if (!StringUtils.isEmpty(country) && metadataDirs.contains(language + "-" + country)) {
+					changelogLocales.add(language + "-" + country);
+				} else if (metadataDirs.contains(language)) {
+					changelogLocales.add(language);
 				} else {
-					if (country == null) {
-						for (String metadataDir : metadataDirs) {
-							if (metadataDir.startsWith(language + "-")) {
-								downloadLocales.add(metadataDir);
-							}
+					for (String metadataDir : metadataDirs) {
+						if (metadataDir.startsWith(language + "-")) {
+							changelogLocales.add(metadataDir);
 						}
-					} else if (metadataDirs.contains(language)) {
-						downloadLocales.add(language);
 					}
 				}
 			}
 			for (String fallbackLocaleDir : Arrays.asList("en-US", "en")) {
 				if (metadataDirs.contains(fallbackLocaleDir)) {
-					downloadLocales.add(fallbackLocaleDir);
+					changelogLocales.add(fallbackLocaleDir);
 				}
-			}
-			if (downloadLocales.isEmpty()) {
-				return new Pair<>(new ErrorItem(ErrorItem.Type.UNKNOWN), null);
 			}
 
-			HashSet<String> checkedLocales = new HashSet<>();
-			HashMap<String, byte[]> changelogFiles = null;
-			for (String localeDir : downloadLocales) {
-				if (!checkedLocales.contains(localeDir)) {
-					checkedLocales.add(localeDir);
-					try {
-						changelogFiles = SubversionProtocol.listGithubFiles(githubUri,
-								metadataPath + "/" + localeDir + "/changelogs");
-						if (isCancelled()) {
-							return null;
-						}
-						if (changelogFiles != null && !changelogFiles.isEmpty()) {
-							break;
-						}
-					} catch (HttpException e) {
-						if (!e.isHttpException()) {
-							throw e;
-						}
-					}
+			String changelogDirectory = null;
+			HashSet<String> changelogFiles = new HashSet<>();
+			for (String localeDir : changelogLocales) {
+				String directory = ASSETS_DIRECTORY + "/" + localeDir + "/changelogs";
+				String[] files = assets.list(directory);
+				if (files != null && files.length > 0) {
+					changelogDirectory = directory;
+					changelogFiles.addAll(Arrays.asList(files));
+					break;
 				}
 			}
-			if (changelogFiles == null || changelogFiles.isEmpty()) {
-				throw HttpException.createNotFoundException();
+			if (changelogDirectory == null) {
+				return new Pair<>(new ErrorItem(ErrorItem.Type.UNKNOWN), null);
 			}
 
 			TreeMap<Long, Entry> entriesMap = new TreeMap<>();
@@ -233,8 +209,9 @@ public class ReadChangelogTask extends ExecutorTask<Void, Pair<ErrorItem, List<R
 				String date = jsonObject.getString("date");
 				Entry entry = entriesMap.get(code);
 				if ((entry == null || entry.texts.isEmpty()) && jsonObject.optBoolean("changelog")) {
-					byte[] file = changelogFiles.get(code + ".txt");
-					String changelog = decodeDiffToString(file);
+					String file = code + ".txt";
+					String changelog = changelogFiles.contains(file)
+							? readAsset(assets, changelogDirectory + "/" + file) : null;
 					if (changelog != null) {
 						entry = new Entry(entry != null ? entry.versions : new ArrayList<>(),
 								entry != null ? entry.texts : new ArrayList<>());
@@ -270,15 +247,14 @@ public class ReadChangelogTask extends ExecutorTask<Void, Pair<ErrorItem, List<R
 				}
 			}
 			Collections.reverse(entries);
+			for (Entry entry : entries) {
+				// The newest changes are displayed first, as well as the newest versions
+				Collections.reverse(entry.texts);
+			}
 			return new Pair<>(null, entries);
-		} catch (HttpException e) {
-			return new Pair<>(e.getErrorItemAndHandle(), null);
-		} catch (InetSocket.InvalidCertificateException e) {
-			e.printStackTrace();
-			return new Pair<>(new ErrorItem(ErrorItem.Type.INVALID_CERTIFICATE), null);
 		} catch (IOException e) {
 			e.printStackTrace();
-			return new Pair<>(HttpClient.transformIOException(e).getErrorItemAndHandle(), null);
+			return new Pair<>(new ErrorItem(ErrorItem.Type.UNKNOWN), null);
 		} catch (JSONException e) {
 			e.printStackTrace();
 			return new Pair<>(new ErrorItem(ErrorItem.Type.INVALID_RESPONSE), null);

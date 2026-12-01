@@ -6,6 +6,7 @@ import chan.content.Chan;
 import chan.content.ChanPerformer;
 import chan.content.ExtensionException;
 import chan.content.InvalidResponseException;
+import chan.http.HttpClient;
 import chan.http.HttpException;
 import chan.http.HttpHolder;
 import chan.http.HttpResponse;
@@ -67,71 +68,85 @@ public class ReadVideoTask extends HttpHolderTask<long[], Boolean> {
 			errorItem = new ErrorItem(ErrorItem.Type.NO_ACCESS_TO_MEMORY);
 			return false;
 		}
+		return start > 0 ? readPart(holder) : readFile(holder);
+	}
+
+	// Downloads the whole file. The download is continued from the reached position when the connection fails,
+	// see ResumableDownload.
+	private boolean readFile(HttpHolder holder) {
 		boolean success = false;
 		try {
-			TimedProgressHandler progressHandler = start > 0 ? null : this.progressHandler;
+			ResumableDownload.download(new Source(holder), partialFile, listener);
+			success = true;
+			return true;
+		} catch (ResumableDownload.ConnectionException | ResumableDownload.FatalException e) {
+			errorItem = toErrorItem(e.getCause());
+			return false;
+		} finally {
+			file.delete();
+			if (success) {
+				partialFile.renameTo(file);
+			} else {
+				partialFile.delete();
+			}
+			CacheManager.getInstance().handleDownloadedFile(partialFile, false);
+			CacheManager.getInstance().handleDownloadedFile(file, success);
+			if (chan.name != null) {
+				chan.configuration.commit();
+			}
+		}
+	}
+
+	// Downloads the file from the given position to the end: the player needs this part before the whole file
+	// is downloaded (seeking, index at the end of the file)
+	private boolean readPart(HttpHolder holder) {
+		try {
 			ChanPerformer.ReadContentResult result = chan.performer.safe()
 					.onReadContent(new ChanPerformer.ReadContentData(uri,
-							CONNECT_TIMEOUT, READ_TIMEOUT, holder, start > 0 ? start : -1, -1));
+							CONNECT_TIMEOUT, READ_TIMEOUT, holder, start, -1));
 			HttpResponse response = result != null ? result.response : null;
 			if (response == null) {
 				errorItem = new ErrorItem(ErrorItem.Type.DOWNLOAD);
 				return false;
 			}
-			if (start > 0) {
-				List<String> headers = response.getHeaderFields().get("Content-Range");
-				if (headers == null || headers.size() != 1) {
-					Log.e("ReadVideoTask", "Not a partial response");
-					errorItem = new ErrorItem(ErrorItem.Type.INVALID_RESPONSE);
-					disallowRangeRequests = true;
-					return false;
-				}
-				String contentRange = headers.get(0);
-				Matcher matcher = PATTERN_BYTES.matcher(contentRange);
-				if (!matcher.matches()) {
-					Log.e("ReadVideoTask", "Invalid header: " + contentRange);
-					errorItem = new ErrorItem(ErrorItem.Type.INVALID_RESPONSE);
-					disallowRangeRequests = true;
-					return false;
-				}
-				long responseStart = Long.parseLong(matcher.group(1));
-				long responseEnd = Long.parseLong(matcher.group(2)) + 1;
-				long responseTotal = Long.parseLong(matcher.group(3));
-				if (responseEnd <= responseStart || responseTotal != responseEnd) {
-					Log.e("ReadVideoTask", "Invalid header data range");
-					errorItem = new ErrorItem(ErrorItem.Type.INVALID_RESPONSE);
-					return false;
-				}
-				if (Math.max(1, responseStart - 100000) > start) {
-					Log.e("ReadVideoTask", "Invalid data range start");
-					errorItem = new ErrorItem(ErrorItem.Type.INVALID_RESPONSE);
-					return false;
-				}
+			List<String> headers = response.getHeaderFields().get("Content-Range");
+			if (headers == null || headers.size() != 1) {
+				Log.e("ReadVideoTask", "Not a partial response");
+				errorItem = new ErrorItem(ErrorItem.Type.INVALID_RESPONSE);
+				disallowRangeRequests = true;
+				return false;
 			}
-			if (start <= 0) {
-				progressHandler.setInputProgressMax(response.getLength());
+			String contentRange = headers.get(0);
+			Matcher matcher = PATTERN_BYTES.matcher(contentRange);
+			if (!matcher.matches()) {
+				Log.e("ReadVideoTask", "Invalid header: " + contentRange);
+				errorItem = new ErrorItem(ErrorItem.Type.INVALID_RESPONSE);
+				disallowRangeRequests = true;
+				return false;
+			}
+			long responseStart = Long.parseLong(matcher.group(1));
+			long responseEnd = Long.parseLong(matcher.group(2)) + 1;
+			long responseTotal = Long.parseLong(matcher.group(3));
+			if (responseEnd <= responseStart || responseTotal != responseEnd) {
+				Log.e("ReadVideoTask", "Invalid header data range");
+				errorItem = new ErrorItem(ErrorItem.Type.INVALID_RESPONSE);
+				return false;
+			}
+			if (Math.max(1, responseStart - 100000) > start) {
+				Log.e("ReadVideoTask", "Invalid data range start");
+				errorItem = new ErrorItem(ErrorItem.Type.INVALID_RESPONSE);
+				return false;
 			}
 			try (InputStream input = response.open();
 					RandomAccessFile file = new RandomAccessFile(partialFile, "rw")) {
-				if (start <= 0) {
-					ConcurrentUtils.mainGet(() -> {
-						callback.onReadVideoInit(partialFile);
-						return null;
-					});
-				} else {
-					file.seek(start);
-				}
+				file.seek(start);
 				int count;
 				long read = 0;
 				byte[] buffer = new byte[8192];
 				while ((count = input.read(buffer)) > 0) {
 					file.write(buffer, 0, count);
 					read += count;
-					if (start <= 0) {
-						progressHandler.updateProgress(read);
-					} else {
-						notifyProgress(new long[] {read});
-					}
+					notifyProgress(new long[] {read});
 				}
 			} catch (IOException e) {
 				ErrorItem.Type errorType = ReadFileTask.getErrorTypeFromExceptionAndHandle(e);
@@ -144,27 +159,127 @@ public class ReadVideoTask extends HttpHolderTask<long[], Boolean> {
 			} finally {
 				response.cleanupAndDisconnect();
 			}
-			success = true;
 			return true;
 		} catch (ExtensionException | HttpException | InvalidResponseException e) {
 			errorItem = e.getErrorItemAndHandle();
 			return false;
-		} finally {
-			if (start <= 0) {
-				file.delete();
-				if (success) {
-					partialFile.renameTo(file);
-				} else {
-					partialFile.delete();
-				}
-				CacheManager.getInstance().handleDownloadedFile(partialFile, false);
-				CacheManager.getInstance().handleDownloadedFile(file, success);
-				if (chan.name != null) {
-					chan.configuration.commit();
-				}
-			}
 		}
 	}
+
+	private static ErrorItem toErrorItem(Throwable cause) {
+		if (cause instanceof ErrorItem.Holder) {
+			return ((ErrorItem.Holder) cause).getErrorItemAndHandle();
+		} else if (cause instanceof IOException) {
+			ErrorItem.Type errorType = ReadFileTask.getErrorTypeFromExceptionAndHandle((IOException) cause);
+			return errorType != null ? new ErrorItem(errorType)
+					: HttpClient.transformIOException((IOException) cause).getErrorItemAndHandle();
+		} else {
+			return new ErrorItem(ErrorItem.Type.UNKNOWN);
+		}
+	}
+
+	// Only a failure of the connection is worth a new attempt, unlike HTTP errors and cancellation
+	private static ResumableDownload.ConnectionException toDownloadException(HttpException exception)
+			throws ResumableDownload.FatalException {
+		if (exception.isSocketException()) {
+			return new ResumableDownload.ConnectionException(exception);
+		} else {
+			throw new ResumableDownload.FatalException(exception);
+		}
+	}
+
+	private final class Source implements ResumableDownload.Source {
+		private final HttpHolder holder;
+
+		public Source(HttpHolder holder) {
+			this.holder = holder;
+		}
+
+		@Override
+		public ResumableDownload.Connection connect(long position)
+				throws ResumableDownload.ConnectionException, ResumableDownload.FatalException {
+			HttpResponse response;
+			try {
+				ChanPerformer.ReadContentResult result = chan.performer.safe()
+						.onReadContent(new ChanPerformer.ReadContentData(uri,
+								CONNECT_TIMEOUT, READ_TIMEOUT, holder, position > 0 ? position : -1, -1));
+				response = result != null ? result.response : null;
+			} catch (HttpException e) {
+				throw toDownloadException(e);
+			} catch (ExtensionException | InvalidResponseException e) {
+				throw new ResumableDownload.FatalException(e);
+			}
+			if (response == null) {
+				throw new ResumableDownload.FatalException(new HttpException(ErrorItem.Type.DOWNLOAD, false, false));
+			}
+			return new ResponseConnection(response);
+		}
+	}
+
+	private static final class ResponseConnection implements ResumableDownload.Connection {
+		private final HttpResponse response;
+
+		public ResponseConnection(HttpResponse response) {
+			this.response = response;
+		}
+
+		@Override
+		public long getLength() {
+			return response.getLength();
+		}
+
+		@Override
+		public String getContentRange() {
+			List<String> headers = response.getHeaderFields().get("Content-Range");
+			return headers != null && headers.size() == 1 ? headers.get(0) : null;
+		}
+
+		@Override
+		public InputStream open() throws ResumableDownload.ConnectionException, ResumableDownload.FatalException {
+			try {
+				return response.open();
+			} catch (HttpException e) {
+				throw toDownloadException(e);
+			}
+		}
+
+		@Override
+		public ResumableDownload.ConnectionException onReadFailure(IOException exception)
+				throws ResumableDownload.FatalException {
+			return toDownloadException(response.fail(exception));
+		}
+
+		@Override
+		public void close() {
+			response.cleanupAndDisconnect();
+		}
+	}
+
+	private final ResumableDownload.Listener listener = new ResumableDownload.Listener() {
+		@Override
+		public void onStart(File downloadFile) {
+			ConcurrentUtils.mainGet(() -> {
+				callback.onReadVideoInit(downloadFile);
+				return null;
+			});
+		}
+
+		@Override
+		public void onProgress(long position, long total) {
+			progressHandler.setInputProgressMax(total);
+			progressHandler.updateProgress(position);
+		}
+
+		@Override
+		public boolean isCancelled() {
+			return ReadVideoTask.this.isCancelled();
+		}
+
+		@Override
+		public void sleep(int milliseconds) throws InterruptedException {
+			Thread.sleep(milliseconds);
+		}
+	};
 
 	@Override
 	protected void onProgress(long[] values) {

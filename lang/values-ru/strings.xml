@@ -66,7 +66,6 @@
 	<string name="changelog">Список изменений</string>
 	<string name="check_for_updates">Проверить наличие обновлений</string>
 	<string name="check_on_startup">Проверять при запуске</string>
-	<string name="choose">Выбрать</string>
 	<string name="clear">Очистить</string>
 	<string name="clear_cache">Очистить кэш</string>
 	<string name="clear_deleted">Очистить удалённые</string>
@@ -155,7 +154,6 @@
 	<string name="expanded_screen">Расшир. экран</string>
 	<string name="expires">Истекает</string>
 	<string name="extension_error">Ошибка расширения</string>
-	<string name="extension_name__format">Расширение %s</string>
 	<string name="favorite_boards">Избранные разделы</string>
 	<string name="favorite_threads">Избранные треды</string>
 	<string name="favorite_threads_order">Сортировка избранных тредов</string>
@@ -240,7 +238,6 @@
 	<string name="loading__ellipsis">Загрузка…</string>
 	<string name="local_archive">Локальный архив</string>
 	<string name="lock_navigation">Фиксир. панель</string>
-	<string name="main_application">Основное приложение</string>
 	<string name="make_home_page">Сделать домашней</string>
 	<string name="make_threadshot">Сделать тредшот</string>
 	<string name="manage_cookies">Управление куки</string>
@@ -279,7 +276,6 @@
 	<string name="no_information">Нет информации</string>
 	<string name="no_matches_found">Совпадений не найдено</string>
 	<string name="no_rules_defined">Правила не заданы</string>
-	<string name="not_downloaded">Не загружено</string>
 	<string name="not_found">Не найдено</string>
 	<string name="notify_when_download_is_completed">Уведомлять о завершении загрузки</string>
 	<string name="notify_when_download_is_completed__summary">Будет показано всплывающее уведомление</string>
@@ -536,7 +532,7 @@
 	<string name="updates">Обновления</string>
 	<string name="updates_available__genitive">Доступно обновлений</string>
 	<string name="use_built_in_video_player">Использовать встроенный видеоплеер</string>
-	<string name="use_built_in_video_player__summary">Воспроизводить вложенные WebM видео</string>
+	<string name="use_built_in_video_player__summary">Воспроизводить видео из вложений: WebM, MP4, MKV</string>
 	<string name="use_forum_settings">Использовать настройки форума</string>
 	<string name="use_gms_security_provider">Использ. постав. безопасности GMS</string>
 	<string name="use_gms_security_provider__summary">Поставщик безопасности сервисов Google Play добавляет поддержку

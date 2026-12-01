@@ -21,6 +21,7 @@ import androidx.core.content.pm.PackageInfoCompat;
 import chan.util.StringUtils;
 import com.mishiranu.dashchan.C;
 import com.mishiranu.dashchan.R;
+import com.mishiranu.dashchan.BuildConfig;
 import com.mishiranu.dashchan.content.MainApplication;
 import com.mishiranu.dashchan.content.Preferences;
 import com.mishiranu.dashchan.graphics.ChanIconDrawable;
@@ -94,6 +95,32 @@ public class ChanManager {
 	private Map<String, List<String>> archiveMap = Collections.emptyMap();
 
 	private static final Pattern VALID_EXTENSION_NAME = Pattern.compile("[a-z][a-z0-9]{3,14}");
+
+	private static final class BuiltInChan {
+		public final String name;
+		public final String title;
+		public final String versionName;
+		public final int iconResId;
+		public final String classPrefix;
+
+		private BuiltInChan(String name, String title, String versionName, int iconResId, String classPrefix) {
+			this.name = name;
+			this.title = title;
+			this.versionName = versionName;
+			this.iconResId = iconResId;
+			this.classPrefix = classPrefix;
+		}
+	}
+
+	// Forums compiled into the client, their sources and resources are in "extensions" directory.
+	// They are registered before installed packages are scanned, so a separately installed extension
+	// with the same name is ignored.
+	private static final BuiltInChan[] BUILT_IN_CHANS = {
+		new BuiltInChan("dvach", "2ch.org", "1.43-experimental-1.6", R.drawable.ic_custom_dvach,
+				"com.mishiranu.dashchan.chan.dvach.Dvach"),
+		new BuiltInChan("fourchan", "4chan.org", "1.27-experimental-1.4", R.drawable.ic_custom_fourchan,
+				"com.mishiranu.dashchan.chan.fourchan.Fourchan")
+	};
 
 	private static final ChanManager INSTANCE;
 
@@ -185,6 +212,8 @@ public class ChanManager {
 		public final boolean supported;
 		public final int iconResId;
 		public final Uri updateUri;
+		// The forum is compiled into the client: there is no package to load, update or uninstall
+		public final boolean builtIn;
 
 		public final String classConfiguration;
 		public final String classPerformer;
@@ -198,7 +227,8 @@ public class ChanManager {
 		private ExtensionItem(Type type, String name, String title, TrustState trustState,
 				String packageName, String versionName, long versionCode, ApplicationInfo applicationInfo,
 				Fingerprints fingerprints, int apiVersion, boolean supported, int iconResId, Uri updateUri,
-				String classConfiguration, String classPerformer, String classLocator, String classMarkup) {
+				String classConfiguration, String classPerformer, String classLocator, String classMarkup,
+				boolean builtIn) {
 			this.type = type;
 			this.name = name;
 			this.title = title;
@@ -212,6 +242,7 @@ public class ChanManager {
 			this.supported = supported;
 			this.iconResId = iconResId;
 			this.updateUri = updateUri;
+			this.builtIn = builtIn;
 
 			this.classConfiguration = classConfiguration;
 			this.classPerformer = classPerformer;
@@ -226,7 +257,16 @@ public class ChanManager {
 			this(Type.CHAN, name, title, TrustState.UNTRUSTED,
 					packageName, versionName, versionCode, applicationInfo,
 					fingerprints, apiVersion, supported, iconResId, updateUri,
-					classConfiguration, classPerformer, classLocator, classMarkup);
+					classConfiguration, classPerformer, classLocator, classMarkup, false);
+		}
+
+		private static ExtensionItem createBuiltIn(BuiltInChan builtInChan, String packageName,
+				ApplicationInfo applicationInfo, Fingerprints fingerprints) {
+			return new ExtensionItem(Type.CHAN, builtInChan.name, builtInChan.title, TrustState.UNTRUSTED,
+					packageName, builtInChan.versionName, 1, applicationInfo,
+					fingerprints, MAX_VERSION, true, builtInChan.iconResId, null,
+					builtInChan.classPrefix + "ChanConfiguration", builtInChan.classPrefix + "ChanPerformer",
+					builtInChan.classPrefix + "ChanLocator", builtInChan.classPrefix + "ChanMarkup", true);
 		}
 
 		public ExtensionItem(String name, String title, String packageName,
@@ -234,7 +274,7 @@ public class ChanManager {
 				Fingerprints fingerprints, Uri updateUri) {
 			this(Type.LIBRARY, name, title, TrustState.UNTRUSTED,
 					packageName, versionName, versionCode, applicationInfo,
-					fingerprints, 0, true, 0, updateUri, null, null, null, null);
+					fingerprints, 0, true, 0, updateUri, null, null, null, null, false);
 		}
 
 		public ExtensionItem changeTrustState(boolean trusted) {
@@ -245,7 +285,7 @@ public class ChanManager {
 			return new ExtensionItem(type, name, title, trustState,
 					packageName, versionName, versionCode, applicationInfo,
 					fingerprints, apiVersion, supported, iconResId, updateUri,
-					classConfiguration, classPerformer, classLocator, classMarkup);
+					classConfiguration, classPerformer, classLocator, classMarkup, builtIn);
 		}
 	}
 
@@ -307,6 +347,11 @@ public class ChanManager {
 
 			ArrayList<Extension> extensions = new ArrayList<>();
 			HashSet<String> usedExtensionNames = new HashSet<>();
+			for (BuiltInChan builtInChan : BUILT_IN_CHANS) {
+				Extension extension = loadBuiltInExtension(builtInChan, packageName, applicationFingerprints);
+				extensions.add(extension);
+				usedExtensionNames.add(extension.item.name);
+			}
 			for (PackageInfo packageInfo : packages) {
 				boolean chanExtension = isExtension(packageInfo, FEATURE_CHAN_EXTENSION);
 				boolean libExtension = isExtension(packageInfo, FEATURE_LIB_EXTENSION);
@@ -399,7 +444,7 @@ public class ChanManager {
 				}
 			} else if (Intent.ACTION_PACKAGE_REMOVED.equals(intent.getAction())) {
 				for (Extension extension : extensions.values()) {
-					if (packageName.equals(extension.item.packageName)) {
+					if (!extension.item.builtIn && packageName.equals(extension.item.packageName)) {
 						if (extension.item.type == ExtensionItem.Type.CHAN) {
 							if (!intent.getBooleanExtra(Intent.EXTRA_REPLACING, false)) {
 								updateExtensions(null, extension.item.name,
@@ -599,23 +644,48 @@ public class ChanManager {
 		return new Extension(extensionItem, chan);
 	}
 
+	private static Extension loadBuiltInExtension(BuiltInChan builtInChan, String packageName,
+			Fingerprints applicationFingerprints) {
+		MainApplication application = MainApplication.getInstance();
+		ExtensionItem extensionItem = ExtensionItem.createBuiltIn(builtInChan, packageName,
+				application.getApplicationInfo(), applicationFingerprints);
+		Chan chan = loadChan(extensionItem, application.getPackageManager());
+		if (chan != null) {
+			try {
+				chan.locator.resetRetiredPreferredHost();
+			} catch (RuntimeException e) {
+				e.printStackTrace();
+			}
+		}
+		return new Extension(extensionItem.changeTrustState(chan != null), chan);
+	}
+
 	private static Chan loadChan(ExtensionItem chanItem, PackageManager packageManager) {
 		if (chanItem.supported) {
 			String chanName = chanItem.name;
 			try {
-				String nativeLibraryDir = chanItem.applicationInfo.nativeLibraryDir;
-				if (nativeLibraryDir != null && !new File(nativeLibraryDir).exists()) {
-					nativeLibraryDir = null;
-				}
 				ClassLoader classLoader;
-				String dexPath = chanItem.applicationInfo.sourceDir;
-				ClassLoader parent = ChanManager.class.getClassLoader();
-				if (C.API_OREO_MR1) {
-					classLoader = new DelegateLastClassLoader(dexPath, nativeLibraryDir, parent);
+				// Null resources mean the localized resources of the client, see ChanConfiguration.getResources
+				Resources resources = null;
+				Resources iconResources;
+				if (chanItem.builtIn) {
+					classLoader = ChanManager.class.getClassLoader();
+					iconResources = MainApplication.getInstance().getResources();
 				} else {
-					classLoader = new CompatDelegateLastClassLoader(dexPath, nativeLibraryDir, parent);
+					String nativeLibraryDir = chanItem.applicationInfo.nativeLibraryDir;
+					if (nativeLibraryDir != null && !new File(nativeLibraryDir).exists()) {
+						nativeLibraryDir = null;
+					}
+					String dexPath = chanItem.applicationInfo.sourceDir;
+					ClassLoader parent = ChanManager.class.getClassLoader();
+					if (C.API_OREO_MR1) {
+						classLoader = new DelegateLastClassLoader(dexPath, nativeLibraryDir, parent);
+					} else {
+						classLoader = new CompatDelegateLastClassLoader(dexPath, nativeLibraryDir, parent);
+					}
+					resources = packageManager.getResourcesForApplication(chanItem.applicationInfo);
+					iconResources = resources;
 				}
-				Resources resources = packageManager.getResourcesForApplication(chanItem.applicationInfo);
 				Chan.Provider chanProvider = new Chan.Provider(null);
 				ChanConfiguration configuration = ChanConfiguration.INITIALIZER.initialize(classLoader,
 						chanItem.classConfiguration, chanName, chanProvider, resources);
@@ -626,7 +696,7 @@ public class ChanManager {
 				ChanMarkup markup = ChanMarkup.INITIALIZER.initialize(classLoader,
 						chanItem.classMarkup, chanName, chanProvider, resources);
 				Drawable icon = C.API_LOLLIPOP && chanItem.iconResId != 0
-						? resources.getDrawable(chanItem.iconResId, null) : null;
+						? iconResources.getDrawable(chanItem.iconResId, null) : null;
 				Chan chan = new Chan(chanName, chanItem.packageName, configuration, performer, locator, markup, icon);
 				chanProvider.set(chan);
 				return chan;
@@ -649,6 +719,10 @@ public class ChanManager {
 	}
 
 	public void loadLibraries() {
+		if (BuildConfig.BUNDLED_FFMPEG && Preferences.isUseVideoPlayer()) {
+			// Video player libraries are packaged into APK, extension is not required
+			VideoPlayer.loadLibraries(MainApplication.getInstance());
+		}
 		for (Extension extension : extensions.values()) {
 			if (extension.item.type == ExtensionItem.Type.LIBRARY &&
 					extension.item.trustState == ExtensionItem.TrustState.TRUSTED) {
@@ -863,10 +937,16 @@ public class ChanManager {
 	@SuppressWarnings("deprecation")
 	public void updateConfiguration(Configuration newConfig, DisplayMetrics metrics) {
 		for (Extension extension : extensions.values()) {
-			if (extension.chan != null) {
+			// Built-in forums use the localized resources of the client, they are updated by the client itself
+			if (extension.chan != null && !extension.item.builtIn) {
 				extension.chan.configuration.getResources().updateConfiguration(newConfig, metrics);
 			}
 		}
+	}
+
+	public boolean isBuiltInChan(String chanName) {
+		Extension extension = extensions.get(chanName);
+		return extension != null && extension.item.builtIn;
 	}
 
 	public boolean isExtensionPackage(String packageName) {

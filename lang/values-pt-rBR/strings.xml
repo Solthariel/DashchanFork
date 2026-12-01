@@ -41,7 +41,6 @@
 	<string name="change_theme">Mudar tema</string>
 	<string name="check_for_updates">Checar por atualizações</string>
 	<string name="check_on_startup">Checar no startup</string>
-	<string name="choose">Escolher</string>
 	<string name="clear">Limpar</string>
 	<string name="clear_cache">Limpar cache</string>
 	<string name="clear_deleted">Limpado</string>
@@ -152,7 +151,6 @@
 	<string name="load_thumbnails">Carregar miniaturas</string>
 	<string name="loading__ellipsis">Carregando…</string>
 	<string name="local_archive">Arquivo local</string>
-	<string name="main_application">Aplicação principal</string>
 	<string name="make_home_page">Fazer como página inicial</string>
 	<string name="make_threadshot">Capturar</string>
 	<string name="max_lines_count">Máximo de linhas</string>
@@ -358,7 +356,7 @@
 	<string name="updates">Atualizações</string>
 	<string name="updates_available__genitive">Atualizações disponíveis</string>
 	<string name="use_built_in_video_player">Usar reprodutor de vídeo embutido</string>
-	<string name="use_built_in_video_player__summary">Reproduzir anexos Webm</string>
+	<string name="use_built_in_video_player__summary">Reproduzir anexos de vídeo: WebM, MP4, MKV</string>
 	<string name="user_authorization">Autorização de usuário</string>
 	<string name="user_boards">Boards de usuários</string>
 	<string name="user_is_banned">Usuário foi convidado a visitar os amiguinhosrsrs</string>

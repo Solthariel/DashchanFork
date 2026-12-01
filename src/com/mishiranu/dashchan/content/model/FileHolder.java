@@ -34,10 +34,6 @@ public abstract class FileHolder {
 	public abstract InputStream openInputStream() throws IOException;
 	public abstract ParcelFileDescriptor openFileDescriptor() throws IOException;
 
-	public String getExtension() {
-		return StringUtils.getFileExtension(getName());
-	}
-
 	public enum ImageType {NOT_IMAGE, IMAGE_JPEG, IMAGE_PNG, IMAGE_GIF, IMAGE_WEBP, IMAGE_BMP, IMAGE_SVG}
 
 	private static class ImageData {

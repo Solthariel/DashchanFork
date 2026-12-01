@@ -400,6 +400,9 @@ public class PagerUnit implements PagerInstance.Callback {
 	private final PhotoView.Listener photoViewListener = new PhotoView.Listener() {
 		@Override
 		public void onClick(PhotoView photoView, boolean image, float x, float y) {
+			if (pagerInstance.currentHolder == null) {
+				return;
+			}
 			GalleryItem galleryItem = pagerInstance.currentHolder.galleryItem;
 			Chan chan = Chan.get(galleryInstance.chanName);
 			View playButton = pagerInstance.currentHolder.playButton;
@@ -601,7 +604,12 @@ public class PagerUnit implements PagerInstance.Callback {
 	private static final String TAG_POPUP_MENU = PagerUnit.class.getName() + ":PopupMenu";
 
 	private DialogMenu buildPopupMenu() {
-		GalleryItem galleryItem = pagerInstance.currentHolder.galleryItem;
+		PagerInstance.ViewHolder currentHolder = pagerInstance.currentHolder;
+		if (currentHolder == null) {
+			// Menu can be rebuilt after switching to gallery mode
+			return null;
+		}
+		GalleryItem galleryItem = currentHolder.galleryItem;
 		OptionsMenuCapabilities capabilities = obtainOptionsMenuCapabilities();
 		if (capabilities != null && capabilities.available) {
 			Chan chan = Chan.get(galleryInstance.chanName);
@@ -670,8 +678,8 @@ public class PagerUnit implements PagerInstance.Callback {
 		new InstanceDialog(fragmentManager, TAG_POPUP_MENU, provider -> {
 			PagerUnitViewModel viewModel = new ViewModelProvider(provider.getParentFragment())
 					.get(PagerUnitViewModel.class);
-			PagerUnit pagerUnit = viewModel.pagerUnit.get();
-			DialogMenu dialogMenu = pagerUnit.buildPopupMenu();
+			PagerUnit pagerUnit = viewModel.pagerUnit != null ? viewModel.pagerUnit.get() : null;
+			DialogMenu dialogMenu = pagerUnit != null ? pagerUnit.buildPopupMenu() : null;
 			if (dialogMenu != null) {
 				return dialogMenu.create();
 			} else {

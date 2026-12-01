@@ -72,6 +72,10 @@ public class VideoUnit {
 		controlsView.setOrientation(LinearLayout.VERTICAL);
 		controlsView.setVisibility(View.GONE);
 		audioFocus = new AudioFocus(instance.galleryInstance.context, change -> {
+			if (player == null || !initialized) {
+				// Focus callback may come after the player was destroyed
+				return;
+			}
 			switch (change) {
 				case LOSS: {
 					setPlaying(false, false);
@@ -374,7 +378,8 @@ public class VideoUnit {
 
 	private static String formatVideoTime(long position) {
 		position /= 1000;
-		int m = (int) (position / 60 % 60);
+		// Minutes are not wrapped, otherwise 1:05:00 is shown as 05:00
+		int m = (int) (position / 60);
 		int s = (int) (position % 60);
 		return String.format(Locale.US, "%02d:%02d", m, s);
 	}
@@ -480,6 +485,7 @@ public class VideoUnit {
 			String pixelFormat = metadata.get("pixel_format");
 			String surfaceFormat = metadata.get("surface_format");
 			String frameConversion = metadata.get("frame_conversion");
+			String hardwareDecoding = metadata.get("hardware_decoding");
 			String audioFormat = metadata.get("audio_format");
 			String channels = metadata.get("channels");
 			String sampleRate = metadata.get("sample_rate");
@@ -502,6 +508,9 @@ public class VideoUnit {
 			}
 			if (frameConversion != null) {
 				layout.add("Frame conversion", frameConversion);
+			}
+			if (hardwareDecoding != null) {
+				layout.add("Hardware decoding", hardwareDecoding);
 			}
 			layout.addDivider();
 			if (audioFormat != null) {
@@ -571,6 +580,15 @@ public class VideoUnit {
 					holder.progressBar.setIndeterminate(true);
 				}
 				holder.progressBar.setVisible(busy, false);
+			}
+		}
+
+		@Override
+		public void onDurationChange(VideoPlayer player) {
+			if (initialized && player == VideoUnit.this.player && seekBar != null && totalTimeTextView != null) {
+				long duration = player.getDuration();
+				totalTimeTextView.setText(formatVideoTime(duration));
+				seekBar.setMax((int) duration);
 			}
 		}
 

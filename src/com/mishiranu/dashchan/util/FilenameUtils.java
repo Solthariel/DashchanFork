@@ -9,10 +9,6 @@ public class FilenameUtils {
         return !FILENAME_BLOCKED_CHARACTERS.contains(Character.toString(ch));
     }
 
-    public static String getFilenameBlockedCharacters() {
-        return FILENAME_BLOCKED_CHARACTERS;
-    }
-
     public static int getFilenameMaxCharacterCount() {
         return FILENAME_MAX_CHARACTER_COUNT;
     }

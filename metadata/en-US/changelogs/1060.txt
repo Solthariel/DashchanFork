@@ -1,0 +1,13 @@
+* 2ch and 4chan forums are built into the application, separate extensions are not needed for them anymore
+* 2ch: the default domain is 2ch.org now, 2ch.su and 2ch.life are available in the forum settings, links to the old domains open on the chosen one, emoji captcha is the only captcha type left
+* Video download is continued from the reached position when the connection is reset: it used to stop with an error
+* The built-in video player is enabled by default, FFmpeg 8.1 and dav1d 1.5 libraries are built into the application, the Webm extension is not needed anymore
+* Heavy videos (4K, 60 and 120 frames per second) are shown faster: late frames are skipped and don't slow down the sound
+* Fix colors of HD video
+* Hardware decoding of H.264, HEVC, VP9 and AV1 with automatic fallback to software decoding
+* Support for AVI, HEVC, AV1, MPEG-4 Part 2 (Xvid, DivX), MPEG-2, AC-3, E-AC-3, FLAC and other formats
+* Fix seeking, audio and video sync, and duration of truncated WebM files
+* Changelog is built into the application, versions have full names and are not mixed in it, check for updates finds releases of this fork
+* Fix crashes in the video player, in the media viewer menu and on the changelog screen
+* Remove unused code: old captcha types of 2ch, Subversion client, unused strings and images
+* The built-in video player requires Android 5.0 or newer

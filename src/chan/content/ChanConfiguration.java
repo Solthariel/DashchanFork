@@ -98,8 +98,11 @@ public class ChanConfiguration implements Chan.Linked {
 	@Public public static final String CAPTCHA_TYPE_HCAPTCHA = "hcaptcha";
 
 	@Public
-	public static ChanConfiguration get(Object object) {
-		return ((Chan.Linked) object).get().configuration;
+	// The same generic signature as in the API of extensions (Dashchan-Library): sources of forums
+	// compiled into the client rely on it. Erasure is the same, so packages of extensions are not affected.
+	@SuppressWarnings("unchecked")
+	public static <T extends ChanConfiguration> T get(Object object) {
+		return (T) ((Chan.Linked) object).get().configuration;
 	}
 
 	@Public
@@ -713,7 +716,10 @@ public class ChanConfiguration implements Chan.Linked {
 
 	@Public
 	public final Resources getResources() {
-		return resources;
+		// Forums compiled into the client have no package of their own: their resources are merged into
+		// the client ones. Localized context is used, so strings follow the language chosen in the client.
+		return resources != null || editData == null ? resources
+				: MainApplication.getInstance().getLocalizedContext().getResources();
 	}
 
 	private final SparseArray<Uri> resourceUris = new SparseArray<>();
@@ -725,6 +731,7 @@ public class ChanConfiguration implements Chan.Linked {
 			uri = resourceUris.get(resId);
 		}
 		if (uri == null) {
+			Resources resources = getResources();
 			String packageName = resources.getResourcePackageName(resId);
 			if (get().packageName.equals(packageName)) {
 				String type = resources.getResourceTypeName(resId);
@@ -755,6 +762,7 @@ public class ChanConfiguration implements Chan.Linked {
 		}
 		String type = pathSegments.get(1);
 		String name = pathSegments.get(2);
+		Resources resources = getResources();
 		int id = resources.getIdentifier(name, type, chan.packageName);
 		if (id == 0) {
 			return false;

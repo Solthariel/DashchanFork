@@ -212,10 +212,6 @@ public class ViewFactory {
 			this.subtitle.setText(subtitle);
 			this.subtitle.setVisibility(StringUtils.isEmpty(subtitle) ? View.GONE : View.VISIBLE);
 		}
-
-		public Toolbar getToolbar() {
-			return (Toolbar) toolbar;
-		}
 	}
 
 	public static ToolbarHolder addToolbarTitle(Toolbar toolbar) {

@@ -86,10 +86,6 @@ public class SelectorCheckDrawable extends BaseDrawable {
 		}
 	}
 
-	public boolean isSelected() {
-		return selected;
-	}
-
 	public void setSelected(boolean selected, boolean animate) {
 		if (this.selected != selected) {
 			if (animate) {

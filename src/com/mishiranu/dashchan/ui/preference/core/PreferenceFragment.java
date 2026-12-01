@@ -393,14 +393,6 @@ public abstract class PreferenceFragment extends ContentFragment {
 		}
 	}
 
-	public AlertDialog getDialog(Preference<?> preference) {
-		getChildFragmentManager().executePendingTransactions();
-		PreferenceDialog preferenceDialog = (PreferenceDialog) getChildFragmentManager()
-				.findFragmentByTag(PreferenceDialog.class.getName());
-		return preferenceDialog != null && preferenceDialog.getPreference() == preference
-				? (AlertDialog) preferenceDialog.getDialog() : null;
-	}
-
 	private class Adapter extends RecyclerView.Adapter<Adapter.ViewHolder> {
 		private class ViewHolder extends RecyclerView.ViewHolder
 				implements ListViewUtils.ClickCallback<Void, ViewHolder> {

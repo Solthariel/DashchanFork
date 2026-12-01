@@ -21,8 +21,34 @@ allprojects {
 
 apply plugin: 'com.android.application'
 
+// Video player libraries built by scripts/build-ffmpeg.sh are packaged into APK when they exist,
+// otherwise the player loads them from "webm" extension as before
+def bundledFfmpegDir = file('native-libs/ffmpeg')
+def bundledFfmpeg = ['arm64-v8a', 'armeabi-v7a', 'x86'].every {
+	new File(bundledFfmpegDir, it + '/libavcodec.so').exists() &&
+			new File(bundledFfmpegDir, 'include/' + it + '/libavcodec/avcodec.h').exists()
+}
+if (bundledFfmpeg) {
+	logger.lifecycle('Bundled FFmpeg libraries: ' + bundledFfmpegDir)
+}
+
 tasks.withType(JavaCompile) {
 	options.compilerArgs << '-Xlint:unchecked' << '-Xlint:deprecation'
+}
+
+// Forums compiled into the client: sources of these extensions are a part of the application,
+// see extensions/README.md and BUILT_IN_CHANS in ChanManager
+def builtInExtensions = ['dvach', 'fourchan']
+
+// Changelogs from "metadata" directory are packaged into APK, so the changelog is available without network
+def changelogAssetsDir = new File(buildDir, 'generated/changelog-assets')
+task syncChangelogAssets(type: Sync) {
+	from('metadata') {
+		include 'versions.json'
+		include '*/changelogs/*.txt'
+	}
+	includeEmptyDirs = false
+	into new File(changelogAssetsDir, 'changelog')
 }
 
 android {
@@ -31,8 +57,8 @@ android {
 	ndkVersion '21.4.7075529'
 
 	defaultConfig {
-		versionCode 1058
-		versionName '3.1.4-experimental-1.6.6'
+		versionCode 1060
+		versionName '3.1.4-experimental-1.7'
 
 		minSdkVersion 16
 		targetSdkVersion 30
@@ -47,22 +73,30 @@ android {
 		}
 
 		buildConfigField 'String', 'VERSION_DATE', '"' + versions[0].date + '"'
-		buildConfigField 'String', 'URI_UPDATES', '"//raw.githubusercontent.com/' +
+		// The client is updated from releases of this repository: update.json is created by
+		// scripts/make-update-data.py and published with every release. This build is signed
+		// with its own key, so releases of the upstream repository can't be installed over it.
+		buildConfigField 'String', 'URI_UPDATES', '"//github.com/' +
+				'Solthariel/DashchanFork/releases/latest/download/update.json"'
+		// Extensions are still provided by the upstream repository
+		buildConfigField 'String', 'URI_EXTENSIONS', '"//raw.githubusercontent.com/' +
 				'TrixiEther/DashchanFork/experimental/update/data.json"'
 		buildConfigField 'String', 'URI_THEMES', '"//raw.githubusercontent.com/' +
 				'TrixiEther/DashchanFork/experimental/update/themes.json"'
-		buildConfigField 'String', 'GITHUB_URI_METADATA', '"//github.com/TrixiEther/DashchanFork"'
-		buildConfigField 'String', 'GITHUB_PATH_METADATA', '"metadata"'
+		buildConfigField 'boolean', 'BUNDLED_FFMPEG', bundledFfmpeg ? 'true' : 'false'
+		if (bundledFfmpeg) {
+			externalNativeBuild.ndkBuild.arguments 'PLAYER_BUNDLED_FFMPEG=' + bundledFfmpegDir.absolutePath
+		}
 	}
 
 	sourceSets.main {
 		manifest.srcFile 'AndroidManifest.xml'
-		java.srcDirs = ['src']
+		java.srcDirs = ['src', 'extensions/support/src'] + builtInExtensions.collect { 'extensions/' + it + '/src' }
 		resources.srcDirs = []
 		aidl.srcDirs = ['src']
 		renderscript.srcDirs = ['src']
 		res.srcDirs = ['res', 'lang']
-		assets.srcDirs = ['assets']
+		assets.srcDirs = ['assets', changelogAssetsDir]
 		jni.srcDirs = []
 		jniLibs.srcDirs = []
 	}
@@ -75,6 +109,9 @@ android {
 		buildConfigField 'String[]', 'LOCALES', '{"' + locales.join('", "') + '"}'
 		resConfigs locales
 	}
+
+	// Added after the list of locales is collected: forums have only a part of the translations
+	builtInExtensions.each { sourceSets.main.res.srcDir('extensions/' + it + '/res') }
 
 	defaultConfig.ndk.abiFilters 'arm64-v8a', 'armeabi-v7a', 'x86'
 	externalNativeBuild.ndkBuild.path 'jni/Android.mk'
@@ -95,7 +132,7 @@ android {
 	def signerName = System.getenv("RELEASE_SIGNER_NAME")
 	def sdkDirectory = System.getenv("ANDROID_SDK_ROOT")
 
-	if (storeFile != null && storePassword != null) {
+	if (storeFile && storePassword) {
 		def apksigner = new File("$sdkDirectory/build-tools/$buildToolsVersion/lib/apksigner.jar")
 		buildTypes.all { signingConfig null }
 		applicationVariants.all { variant ->
@@ -116,10 +153,15 @@ android {
 					def args = ['sign', '--in', file.path, '--out', file.path]
 					args += ['--v4-signing-enabled', 'false']
 					args += ['--ks', storeFile, '--ks-pass', "pass:$storePassword"]
-					if (keyAlias != null && keyPassword != null) {
-						args += ['--ks-key-alias', keyAlias, '--key-pass', "pass:$keyPassword"]
+					// Secrets that are not set come as empty strings: alias is needed only for multi-key stores,
+					// key password only when it differs from the store password
+					if (keyAlias) {
+						args += ['--ks-key-alias', keyAlias]
 					}
-					if (signerName != null) {
+					if (keyPassword) {
+						args += ['--key-pass', "pass:$keyPassword"]
+					}
+					if (signerName) {
 						args += ['--v1-signer-name', signerName]
 					}
 					javaexec {
@@ -138,13 +180,19 @@ android {
 	}
 
 	packagingOptions {
-		exclude '/lib/*/libavcodec.so'
-		exclude '/lib/*/libavformat.so'
-		exclude '/lib/*/libavutil.so'
-		exclude '/lib/*/libswresample.so'
-		exclude '/lib/*/libswscale.so'
-		exclude '/lib/*/libyuv.so'
+		if (!bundledFfmpeg) {
+			// Stub libraries are used only for linking, real ones come from the extension
+			exclude '/lib/*/libavcodec.so'
+			exclude '/lib/*/libavformat.so'
+			exclude '/lib/*/libavutil.so'
+			exclude '/lib/*/libswresample.so'
+			exclude '/lib/*/libswscale.so'
+			exclude '/lib/*/libyuv.so'
+		}
 		exclude '/META-INF/*.version'
+		// Documentation packaged into jsoup library
+		exclude '/META-INF/CHANGES'
+		exclude '/META-INF/README.md'
 	}
 
 	lintOptions {
@@ -166,6 +214,8 @@ dependencies {
 	implementation 'androidx.drawerlayout:drawerlayout:1.1.1'
 	implementation 'androidx.webkit:webkit:1.4.0'
 	implementation 'org.brotli:dec:0.1.2'
+	// Used by the built-in dvach forum
+	implementation 'org.jsoup:jsoup:1.15.2'
 }
 
 afterEvaluate {
@@ -173,6 +223,10 @@ afterEvaluate {
 		delete '.cxx'
 	}
 	tasks.getByName('clean').dependsOn(cxxClean)
+	tasks.getByName('preBuild').dependsOn(syncChangelogAssets)
 	tasks.findAll { it.name.startsWith('externalNativeBuildClean') }
 			.forEach { cxxClean.dependsOn(it) }
 }
+
+// Changelog assets must be ready before assets are merged into the package.
+tasks.matching { it.name ==~ /(merge|generate)\w*Assets/ }.all { it.dependsOn(syncChangelogAssets) }

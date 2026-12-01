@@ -2,6 +2,11 @@
 
 Android client for imageboards.
 
+Fork of [DashchanFork](https://github.com/TrixiEther/DashchanFork) by [TrixiEther](https://github.com/TrixiEther),
+which itself is a fork of [Dashchan](https://github.com/Mishiranu/Dashchan) by [Mishiranu](https://github.com/Mishiranu).
+This fork reworks the video player and builds FFmpeg and the 2ch and 4chan forums into the APK,
+so the client works right after installation without the Dashchan Webm library and without extensions for these forums.
+
 ## Features
 
 * Supports multiple forums using extensions
@@ -24,6 +29,24 @@ Android client for imageboards.
 <img src="metadata/en-US/images/phoneScreenshots/7.png" width="20%" />
 <img src="metadata/en-US/images/phoneScreenshots/8.png" width="20%" />
 </p>
+
+## Changes in 3.1.4-experimental-1.7
+
+* 2ch and 4chan forums are built into the client, separate extensions are not needed for them anymore
+* 2ch: 2ch.org is the default domain, 2ch.su and 2ch.life are available in the forum settings, emoji captcha is the only captcha type left
+* Video download is continued from the reached position when the connection is reset
+* The built-in video player is enabled by default: FFmpeg 8.1 and dav1d 1.5 are built into the APK, the Webm extension is not needed
+* Heavy videos (4K, 60 and 120 frames per second) are shown faster: late frames are skipped and don't slow down the sound
+* Fixed colors of HD video
+* Hardware decoding of H.264, HEVC, VP9 and AV1 with automatic fallback to software decoding
+* Support for AVI, HEVC, AV1, MPEG-4 Part 2 (Xvid, DivX), MPEG-2, AC-3, E-AC-3, FLAC and other formats
+* Fixed seeking, audio and video sync, and duration of truncated WebM files
+* The changelog is built into the application and shows full version names, check for updates finds releases of this fork
+* Fixed crashes in the video player, in the media viewer menu and on the changelog screen
+* Removed unused code: old captcha types of 2ch, Subversion client, unused methods, strings and images
+* The built-in video player requires Android 5.0 or newer
+
+Details are in [CHANGES-video-fixes.md](CHANGES-video-fixes.md) (in Russian).
 
 ## Changes in DashchanFork:
 
@@ -56,6 +79,10 @@ Android client for imageboards.
 
 The resulting APK file will appear in `build/outputs/apk` directory.
 
+Video player libraries (FFmpeg 8.1 with dav1d 1.5) are built with `scripts/build-ffmpeg.sh` (Linux, Android NDK r23
+or newer, CI uses r26d, meson and ninja) into `native-libs/ffmpeg` before `assembleRelease`. The app itself is built
+with NDK 21.4. Without bundled libraries the player falls back to the Webm extension.
+
 ### Build Signed Binary
 
 You can create `keystore.properties` in the source code directory with the following properties:
@@ -67,6 +94,10 @@ key.alias=%KEY_ALIAS%
 key.password=%KEY_PASSWORD%
 ```
 
+GitHub Actions signs release builds with the keystore from repository secrets: `KEYSTORE_BASE64`
+(the keystore file encoded in base64), `KEYSTORE_PASSWORD`, and optionally `KEY_ALIAS` and `KEY_PASSWORD`.
+Without these secrets the APK is signed with the public test key `signing/test-release.jks`.
+
 ### Building Extensions
 
 The source code of extensions is available in
@@ -75,6 +106,32 @@ The source code of extensions is available in
 
 The source code of the video player libraries extension is available in
 [Dashchan Webm](https://github.com/Mishiranu/Dashchan-Webm) repository.
+
+## Updates and changelog
+
+The changelog is bundled into the APK: `metadata/versions.json` and `metadata/*/changelogs/*.txt` are copied
+to assets during the build, so the list of changes works offline.
+
+The client looks for its own updates in `update.json` attached to the latest release of this repository
+(`URI_UPDATES` in `build.gradle`). The file is created by `scripts/make-update-data.py` during the CI build
+and has to be uploaded to every release next to the APK. A new version is offered only when it is signed
+with the same key as the installed one. The list of extensions (forums) is still read from
+[Dashchan Meta](https://github.com/TrixiEther/Dashchan-Meta) (`URI_EXTENSIONS`).
+
+## Built-in forums
+
+Sources of the 2ch (dvach) and 4chan (fourchan) extensions are compiled into the client, see
+[extensions/README.md](extensions/README.md). Other forums are installed as extension packages as before.
+A separately installed extension for a built-in forum is ignored.
+
+## Credits
+
+* [Mishiranu](https://github.com/Mishiranu), author of [Dashchan](https://github.com/Mishiranu/Dashchan)
+* [TrixiEther](https://github.com/TrixiEther), author of [DashchanFork](https://github.com/TrixiEther/DashchanFork), the base of this fork
+* [DeliriumCuriosity](https://github.com/DeliriumCuriosity), HE-AACv2 playback fix in DashchanFork 1.6.6
+* [All DashchanFork contributors](https://github.com/TrixiEther/DashchanFork/graphs/contributors)
+* Authors of [Dashchan Extensions](https://github.com/TrixiEther/Dashchan-Extensions), the source of the built-in forums
+* [Solthariel](https://github.com/Solthariel), video player rework, bundled FFmpeg and built-in forums in 1.7
 
 ## License
 

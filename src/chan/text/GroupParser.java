@@ -35,9 +35,14 @@ public final class GroupParser {
 		// Remove this method after updating
 		// anonfm archiverbt chuckdfwk desustorage diochan owlchan ponychan princessluna shanachan
 		// Added: 23.10.20 10:20
+		// Deprecated methods have default implementations like in the API of extensions (Dashchan-Library), where
+		// they don't exist: callbacks compiled with the client implement the new methods only.
+		// The parser calls a deprecated method only when a callback of an old extension has no new one.
 		@Deprecated
 		@Extendable
-		boolean onStartElement(GroupParser parser, String tagName, String attrs) throws ParseException;
+		default boolean onStartElement(GroupParser parser, String tagName, String attrs) throws ParseException {
+			return false;
+		}
 
 		@Extendable
 		void onEndElement(GroupParser parser, String tagName) throws ParseException;
@@ -51,7 +56,7 @@ public final class GroupParser {
 		// Added: 23.10.20 10:20
 		@Deprecated
 		@Extendable
-		void onText(GroupParser parser, String source, int start, int end) throws ParseException;
+		default void onText(GroupParser parser, String source, int start, int end) throws ParseException {}
 
 		@Extendable
 		void onGroupComplete(GroupParser parser, String text) throws ParseException;

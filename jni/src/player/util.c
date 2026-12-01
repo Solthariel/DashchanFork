@@ -109,10 +109,14 @@ void bufferQueueInit(BufferQueue * bufferQueue, int bufferSize, int maxCount) {
 	queueInit(&bufferQueue->busyQueue);
 	bufferQueue->bufferSize = bufferSize;
 	for (int i = 0; i < maxCount; i++) {
-		uint8_t * buffer = malloc(bufferSize);
 		BufferItem * bufferItem = malloc(sizeof(BufferItem));
-		bufferItem->buffer = buffer;
-		bufferItem->bufferSize = bufferSize;
+		if (!bufferItem) {
+			break;
+		}
+		// Buffer can't be allocated for large frames on devices with low memory,
+		// such items are reallocated or skipped by consumer
+		bufferItem->buffer = bufferSize > 0 ? malloc(bufferSize) : NULL;
+		bufferItem->bufferSize = bufferItem->buffer ? bufferSize : 0;
 		bufferItem->extra = NULL;
 		queueAdd(&bufferQueue->freeQueue, bufferItem);
 	}
@@ -153,11 +157,14 @@ void bufferQueueExtend(BufferQueue * bufferQueue, int bufferSize)
 BufferItem * bufferQueuePrepare(BufferQueue * bufferQueue) {
 	BufferItem * bufferItem = queueGet(&bufferQueue->freeQueue);
 	if (bufferItem && bufferItem->bufferSize < bufferQueue->bufferSize) {
+		// Old content is overwritten by consumer, so it's not copied.
+		// If allocation fails, item keeps smaller buffer and consumer must check its size.
 		uint8_t * buffer = malloc(bufferQueue->bufferSize);
-		memcpy(buffer, bufferItem->buffer, bufferItem->bufferSize);
-		free(bufferItem->buffer);
-		bufferItem->buffer = buffer;
-		bufferItem->bufferSize = bufferQueue->bufferSize;
+		if (buffer) {
+			free(bufferItem->buffer);
+			bufferItem->buffer = buffer;
+			bufferItem->bufferSize = bufferQueue->bufferSize;
+		}
 	}
 	return bufferItem;
 }

@@ -114,10 +114,6 @@ public class PhotoViewPager extends ViewGroup {
 		}
 	}
 
-	public int getCount() {
-		return count;
-	}
-
 	public void setCurrentIndex(int index) {
 		if (index >= 0 && index < count) {
 			currentIndex = index;

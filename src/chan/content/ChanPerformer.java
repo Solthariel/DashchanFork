@@ -74,8 +74,11 @@ public class ChanPerformer implements Chan.Linked {
 	}
 
 	@Public
-	public static ChanPerformer get(Object object) {
-		return ((Chan.Linked) object).get().performer;
+	// The same generic signature as in the API of extensions (Dashchan-Library): sources of forums
+	// compiled into the client rely on it. Erasure is the same, so packages of extensions are not affected.
+	@SuppressWarnings("unchecked")
+	public static <T extends ChanPerformer> T get(Object object) {
+		return (T) ((Chan.Linked) object).get().performer;
 	}
 
 	private void checkInit() {
