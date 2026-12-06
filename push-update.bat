@@ -35,6 +35,9 @@ for /f "delims=" %%b in ('git rev-parse --abbrev-ref HEAD') do set "BRANCH=%%b"
 echo Ветка: %BRANCH%
 echo.
 
+rem Файлы, удалённые из проекта: распаковка архива поверх папки их не удаляет
+for %%f in (".github\workflows\labeler.yml" ".github\workflows\pull_request_cr.yml" ".github\labeler.config.yml") do if exist %%f del /q %%f
+
 git add -A || goto :fail
 git diff --cached --quiet && (echo Новых изменений нет.) || (
   git status --short
@@ -52,15 +55,18 @@ git push -q origin "%BRANCH%" || goto :fail
 echo Код залит.
 echo.
 
-git ls-remote --exit-code --tags origin "refs/tags/%VERSION%" >nul 2>&1 && (
-  echo Релиз %VERSION% уже есть, новый не выпускаю. Для следующего подними versionCode и versionName в build.gradle,
-  echo добавь версию в metadata\versions.json и чейнджлоги в metadata\*\changelogs.
-  goto :end
-)
+rem Если релиз этой версии уже есть, тег переносится на новый коммит и тот же релиз обновляется:
+rem APK и описание заменяются. Для новой версии подними versionCode и versionName в build.gradle.
+set "UPDATE_RELEASE="
+git ls-remote --exit-code --tags origin "refs/tags/%VERSION%" >nul 2>&1 && set "UPDATE_RELEASE=1"
 git tag -f "%VERSION%" >nul || goto :fail
 rem Полное имя ref: ветки форка называются так же, как версии
-git push -q origin "refs/tags/%VERSION%" || goto :fail
-echo Релиз %VERSION% запущен: GitHub соберёт APK и выложит его с описанием через 10-30 минут.
+git push -q -f origin "refs/tags/%VERSION%" || goto :fail
+if defined UPDATE_RELEASE (
+  echo Релиз %VERSION% обновляется: GitHub пересоберёт APK и заменит его и описание через 10-30 минут.
+) else (
+  echo Релиз %VERSION% запущен: GitHub соберёт APK и выложит его с описанием через 10-30 минут.
+)
 echo https://github.com/Solthariel/DashchanFork/releases
 goto :end
 

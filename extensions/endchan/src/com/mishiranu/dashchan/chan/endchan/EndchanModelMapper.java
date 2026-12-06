@@ -168,7 +168,9 @@ public class EndchanModelMapper {
 			Posts[] threads = new Posts[jsonArray.length()];
 			for (int i = 0; i < jsonArray.length(); i++) {
 				JSONObject jsonObject = jsonArray.getJSONObject(i);
-				Posts posts = createPosts(jsonObject, locator, boardName);
+				// A thread of an overboard belongs to the board from "boardUri"
+				String threadBoardName = StringUtils.nullIfEmpty(jsonObject.optString("boardUri", ""));
+				Posts posts = createPosts(jsonObject, locator, threadBoardName != null ? threadBoardName : boardName);
 				Post[] loadedPosts = posts.getPosts();
 				posts.addPostsCount(EndchanParsing.getPostsCount(jsonObject, loadedPosts.length, catalog));
 				if (!catalog) {

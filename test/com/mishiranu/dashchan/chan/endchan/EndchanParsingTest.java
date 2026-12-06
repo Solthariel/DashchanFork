@@ -1,7 +1,9 @@
 package com.mishiranu.dashchan.chan.endchan;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 import java.io.ByteArrayInputStream;
@@ -171,5 +173,75 @@ public class EndchanParsingTest {
 		} catch (EOFException e) {
 			// Expected
 		}
+	}
+
+	@Test
+	public void overboardsAreRecognized() {
+		assertTrue(EndchanParsing.isOverboard("overboard"));
+		assertTrue(EndchanParsing.isOverboard("overboard_sfw"));
+		assertFalse(EndchanParsing.isOverboard("rus"));
+		assertFalse(EndchanParsing.isOverboard(null));
+	}
+
+	// A thread opened from an overboard must be redirected to its own board, not to "overboard/res/N"
+	@Test
+	public void overboardThreadKeepsItsBoard() {
+		EndchanParsing.OverboardThreads threads = new EndchanParsing.OverboardThreads(10);
+		threads.put("overboard", "177285", "kanojo");
+		threads.put("overboard_sfw", "177285", "kanojo_sfw");
+		assertEquals("kanojo", threads.get("overboard", "177285"));
+		assertEquals("kanojo_sfw", threads.get("overboard_sfw", "177285"));
+		assertNull(threads.get("overboard", "1"));
+	}
+
+	@Test
+	public void overboardThreadWithoutBoardIsNotStored() {
+		EndchanParsing.OverboardThreads threads = new EndchanParsing.OverboardThreads(10);
+		threads.put("overboard", "1", null);
+		threads.put("overboard", "2", "");
+		threads.put("overboard", "3", "overboard");
+		assertNull(threads.get("overboard", "1"));
+		assertNull(threads.get("overboard", "2"));
+		assertNull(threads.get("overboard", "3"));
+	}
+
+	@Test
+	public void overboardThreadsAreLimited() {
+		EndchanParsing.OverboardThreads threads = new EndchanParsing.OverboardThreads(2);
+		threads.put("overboard", "1", "a");
+		threads.put("overboard", "2", "b");
+		threads.put("overboard", "3", "c");
+		assertNull(threads.get("overboard", "1"));
+		assertEquals("c", threads.get("overboard", "3"));
+	}
+
+	// Threads of an overboard opened from the cache after a restart must still find their boards
+	@Test
+	public void overboardThreadsSurviveRestart() {
+		EndchanParsing.OverboardThreads threads = new EndchanParsing.OverboardThreads(10);
+		threads.put("overboard", "177285", "kanojo");
+		threads.put("overboard_sfw", "36537", "freekukuku");
+		EndchanParsing.OverboardThreads restored = new EndchanParsing.OverboardThreads(10);
+		restored.deserialize(threads.serialize());
+		assertEquals("kanojo", restored.get("overboard", "177285"));
+		assertEquals("freekukuku", restored.get("overboard_sfw", "36537"));
+	}
+
+	@Test
+	public void brokenStoredOverboardThreadsAreIgnored() {
+		EndchanParsing.OverboardThreads threads = new EndchanParsing.OverboardThreads(10);
+		threads.deserialize("garbage\n=x\noverboard/=x\noverboard/1=\nrus/2=b\noverboard/3=c");
+		threads.deserialize(null);
+		assertNull(threads.get("overboard", "1"));
+		assertNull(threads.get("rus", "2"));
+		assertEquals("c", threads.get("overboard", "3"));
+	}
+
+	@Test
+	public void freshOverboardThreadsWinOverStored() {
+		EndchanParsing.OverboardThreads threads = new EndchanParsing.OverboardThreads(10);
+		threads.put("overboard", "1", "fresh");
+		threads.deserialize("overboard/1=stored");
+		assertEquals("fresh", threads.get("overboard", "1"));
 	}
 }

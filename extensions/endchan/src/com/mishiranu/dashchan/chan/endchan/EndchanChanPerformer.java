@@ -8,6 +8,7 @@ import android.util.Base64;
 import chan.content.ApiException;
 import chan.content.ChanPerformer;
 import chan.content.InvalidResponseException;
+import chan.content.ThreadRedirectException;
 import chan.content.model.Board;
 import chan.content.model.BoardCategory;
 import chan.http.HttpException;
@@ -33,6 +34,22 @@ import org.json.JSONObject;
 public class EndchanChanPerformer extends ChanPerformer {
 	private static final String[] BOARDS_GENERAL = {"operate"};
 
+	private static final String KEY_OVERBOARD_THREADS = "overboard_threads";
+
+	// Boards of overboard threads are stored in the forum settings, so the threads open after a restart too
+	private final EndchanParsing.OverboardThreads overboardThreads = new EndchanParsing.OverboardThreads(2000);
+	private boolean overboardThreadsLoaded = false;
+
+	private EndchanParsing.OverboardThreads getOverboardThreads() {
+		synchronized (overboardThreads) {
+			if (!overboardThreadsLoaded) {
+				overboardThreadsLoaded = true;
+				overboardThreads.deserialize(EndchanChanConfiguration.get(this).get(null, KEY_OVERBOARD_THREADS, null));
+			}
+		}
+		return overboardThreads;
+	}
+
 	@Override
 	public ReadThreadsResult onReadThreads(ReadThreadsData data) throws HttpException, InvalidResponseException {
 		EndchanChanLocator locator = EndchanChanLocator.get(this);
@@ -54,7 +71,8 @@ public class EndchanChanPerformer extends ChanPerformer {
 			try {
 				JSONObject jsonObject = new JSONObject(new HttpRequest(uri, data)
 						.setValidator(data.validator).perform().readString());
-				if (data.pageNumber == 0) {
+				boolean overboard = EndchanParsing.isOverboard(data.boardName);
+				if (data.pageNumber == 0 && !overboard) {
 					EndchanChanConfiguration configuration = EndchanChanConfiguration.get(this);
 					configuration.updateFromThreadsJson(data.boardName, jsonObject, true);
 				}
@@ -62,6 +80,15 @@ public class EndchanChanPerformer extends ChanPerformer {
 				// The array was checked by mistake with the length of the whole object
 				if (jsonArray == null || jsonArray.length() == 0) {
 					return null;
+				}
+				if (overboard) {
+					EndchanParsing.OverboardThreads overboardThreads = getOverboardThreads();
+					for (int i = 0; i < jsonArray.length(); i++) {
+						JSONObject threadObject = jsonArray.getJSONObject(i);
+						overboardThreads.put(data.boardName, threadObject.optString("threadId", null),
+								threadObject.optString("boardUri", null));
+					}
+					EndchanChanConfiguration.get(this).set(null, KEY_OVERBOARD_THREADS, overboardThreads.serialize());
 				}
 				return new ReadThreadsResult(EndchanModelMapper.createThreads(jsonArray, locator,
 						data.boardName, false));
@@ -72,7 +99,16 @@ public class EndchanChanPerformer extends ChanPerformer {
 	}
 
 	@Override
-	public ReadPostsResult onReadPosts(ReadPostsData data) throws HttpException, InvalidResponseException {
+	public ReadPostsResult onReadPosts(ReadPostsData data) throws HttpException, InvalidResponseException,
+			ThreadRedirectException {
+		if (EndchanParsing.isOverboard(data.boardName)) {
+			// Overboards have no threads of their own, a thread opens on its board
+			String boardName = getOverboardThreads().get(data.boardName, data.threadNumber);
+			if (boardName == null) {
+				throw HttpException.createNotFoundException();
+			}
+			throw new ThreadRedirectException(boardName, data.threadNumber, null);
+		}
 		EndchanChanLocator locator = EndchanChanLocator.get(this);
 		Uri uri = locator.buildPath(data.boardName, "res", data.threadNumber + ".json");
 		try {
@@ -88,7 +124,7 @@ public class EndchanChanPerformer extends ChanPerformer {
 	public ReadBoardsResult onReadBoards(ReadBoardsData data) throws HttpException, InvalidResponseException {
 		EndchanChanLocator locator = EndchanChanLocator.get(this);
 		EndchanChanConfiguration configuration = EndchanChanConfiguration.get(this);
-		Board[] boards = new Board[BOARDS_GENERAL.length];
+		Board[] boards = new Board[BOARDS_GENERAL.length + EndchanParsing.OVERBOARDS.length];
 		try {
 			for (int i = 0; i < BOARDS_GENERAL.length; i++) {
 				Uri uri = locator.buildPath(BOARDS_GENERAL[i], "1.json");
@@ -97,6 +133,10 @@ public class EndchanChanPerformer extends ChanPerformer {
 				String description = CommonUtils.optJsonString(jsonObject, "boardDescription");
 				configuration.updateFromThreadsJson(BOARDS_GENERAL[i], jsonObject, false);
 				boards[i] = new Board(BOARDS_GENERAL[i], title, description);
+			}
+			for (int i = 0; i < EndchanParsing.OVERBOARDS.length; i++) {
+				String boardName = EndchanParsing.OVERBOARDS[i];
+				boards[BOARDS_GENERAL.length + i] = new Board(boardName, EndchanParsing.getOverboardTitle(boardName));
 			}
 		} catch (JSONException e) {
 			throw new InvalidResponseException(e);
@@ -113,6 +153,7 @@ public class EndchanChanPerformer extends ChanPerformer {
 			JSONObject jsonObject = new JSONObject(new HttpRequest(uri, data).perform().readString());
 			HashSet<String> ignoreBoardNames = new HashSet<>();
 			Collections.addAll(ignoreBoardNames, BOARDS_GENERAL);
+			Collections.addAll(ignoreBoardNames, EndchanParsing.OVERBOARDS);
 			ArrayList<Board> boards = new ArrayList<>();
 			for (int i = 0, count = jsonObject.getInt("pageCount"); i < count; i++) {
 				if (i > 0) {

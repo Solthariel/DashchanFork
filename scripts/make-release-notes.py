@@ -22,7 +22,8 @@ def main():
 
     lines = []
     if previous:
-        lines.append('Форк DashchanFork от TrixiEther, следующая версия после %s.' % previous)
+        lines.append('Форк [DashchanFork](https://github.com/TrixiEther/DashchanFork) от TrixiEther, '
+                     'следующая версия после %s.' % previous)
         lines.append('')
     lines += ['## Что нового', ''] + changes + [
         '',

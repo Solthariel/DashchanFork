@@ -23,6 +23,10 @@ public class EndchanChanConfiguration extends ChanConfiguration {
 	@Override
 	public Board obtainBoardConfiguration(String boardName) {
 		Board board = new Board();
+		if (EndchanParsing.isOverboard(boardName)) {
+			// Overboards are read only and have no catalog.json
+			return board;
+		}
 		board.allowCatalog = true;
 		board.allowPosting = true;
 		board.allowDeleting = get(boardName, KEY_DELETE_ENABLED, false) || boardName == null;

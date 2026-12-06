@@ -37,6 +37,7 @@ so the client works right after installation without the Dashchan Webm library a
 
 ## Changes in 3.1.4-experimental-1.8
 
+* Endchan: Overboard and Overboard (SFW) in the list of boards, their threads open on their own boards
 * Endchan forum is built into the client, a separate extension is not needed for it anymore
 * Endchan: correct number of replies and files in threads (it was always "5 replies"), correct time of posts made from 12:00 to 12:59, fixed links in original posts, sending of attachments and IP block bypass errors
 * Fixed corrupted video after seeking when the server returns a part from another position
@@ -65,7 +66,7 @@ Details are in [CHANGES-video-fixes.md](CHANGES-video-fixes.md) (in Russian).
 
 ## Changes in DashchanFork:
 
-* Added support for voting like on some boards, for example 2ch.hk/news/ (only works with updated extension)
+* Added support for voting like on some boards, for example 2ch.org/news/ (only works with updated extension)
 * Added the ability to hide threads with a swipe (activated in the settings)
 * Fix app freezes while downloading when download folder contains many files
 * Reworked ClickableToast, may fix display on some Android systems
@@ -76,7 +77,7 @@ Details are in [CHANGES-video-fixes.md](CHANGES-video-fixes.md) (in Russian).
 * Some interface improvements, with the ability to border highlight your posts and see your posts and replies on the scrollbar
 * Additional functionality when attaching pictures (remembering settings, renaming a file)
 
-## Screenshots
+### Screenshots of DashchanFork changes
 
 <p>
 <img src="metadata/en-US/images/phoneScreenshots/9.png" width="20%" />
@@ -88,7 +89,8 @@ Details are in [CHANGES-video-fixes.md](CHANGES-video-fixes.md) (in Russian).
 
 ## Building Guide
 
-1. Install JDK 8 or higher
+1. Install JDK 11 (Gradle 6.0.1 runs on JDK 8 to 13, newer Java fails with
+   `Could not initialize class org.codehaus.groovy.runtime.InvokerHelper`)
 2. Install Android SDK, define `ANDROID_HOME` environment variable or set `sdk.dir` in `local.properties`
 3. Run `./gradlew assembleRelease`
 
@@ -135,9 +137,16 @@ with the same key as the installed one. The list of extensions (forums) is still
 
 ## Built-in forums
 
-Sources of the 2ch (dvach) and 4chan (fourchan) extensions are compiled into the client, see
+Sources of the 2ch (dvach), 4chan (fourchan) and Endchan (endchan) extensions are compiled into the client, see
 [extensions/README.md](extensions/README.md). Other forums are installed as extension packages as before.
 A separately installed extension for a built-in forum is ignored.
+
+## Releasing
+
+`push-update.bat` (Windows, needs only [Git](https://git-scm.com/download/win)) commits all changes, pushes them
+and pushes the tag named as `versionName` from `build.gradle`. The tag builds the APK on GitHub Actions and publishes
+the release with notes from `metadata/ru/changelogs/<versionCode>.txt` (`scripts/make-release-notes.py`).
+Running it again for the same version moves the tag and updates that release.
 
 ## Credits
 
@@ -146,7 +155,7 @@ A separately installed extension for a built-in forum is ignored.
 * [DeliriumCuriosity](https://github.com/DeliriumCuriosity), HE-AACv2 playback fix in DashchanFork 1.6.6
 * [All DashchanFork contributors](https://github.com/TrixiEther/DashchanFork/graphs/contributors)
 * Authors of [Dashchan Extensions](https://github.com/TrixiEther/Dashchan-Extensions), the source of the built-in forums
-* [Solthariel](https://github.com/Solthariel), video player rework, bundled FFmpeg and built-in forums in 1.7
+* [Solthariel](https://github.com/Solthariel), video player rework, bundled FFmpeg and built-in forums in 1.7, Endchan in 1.8
 
 ## License
 

@@ -105,4 +105,74 @@ final class EndchanParsing {
 			offset += count;
 		}
 	}
+
+	// Overboards show the latest threads of all boards, each thread keeps its own board in "boardUri"
+	static final String[] OVERBOARDS = {"overboard", "overboard_sfw"};
+
+	static boolean isOverboard(String boardName) {
+		for (String overboard : OVERBOARDS) {
+			if (overboard.equals(boardName)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	static String getOverboardTitle(String boardName) {
+		return "overboard_sfw".equals(boardName) ? "Overboard (SFW)" : "Overboard";
+	}
+
+	// Real boards of the threads shown on overboards: a thread opened from an overboard is redirected to its board.
+	static final class OverboardThreads {
+		private final java.util.LinkedHashMap<String, String> boards;
+
+		OverboardThreads(int maxCount) {
+			boards = new java.util.LinkedHashMap<String, String>(16, 0.75f, true) {
+				@Override
+				protected boolean removeEldestEntry(java.util.Map.Entry<String, String> eldest) {
+					return size() > maxCount;
+				}
+			};
+		}
+
+		synchronized void put(String overboard, String threadNumber, String boardName) {
+			if (threadNumber != null && boardName != null && !boardName.isEmpty() && !isOverboard(boardName)) {
+				boards.put(overboard + "/" + threadNumber, boardName);
+			}
+		}
+
+		synchronized String get(String overboard, String threadNumber) {
+			return boards.get(overboard + "/" + threadNumber);
+		}
+
+		// Lines "overboard/thread=board" from the oldest to the newest, kept in the forum settings between launches
+		synchronized String serialize() {
+			StringBuilder builder = new StringBuilder();
+			for (java.util.Map.Entry<String, String> entry : boards.entrySet()) {
+				if (builder.length() > 0) {
+					builder.append('\n');
+				}
+				builder.append(entry.getKey()).append('=').append(entry.getValue());
+			}
+			return builder.toString();
+		}
+
+		synchronized void deserialize(String data) {
+			if (data == null) {
+				return;
+			}
+			for (String line : data.split("\n")) {
+				int slash = line.indexOf('/');
+				int equals = line.indexOf('=');
+				if (slash > 0 && equals > slash + 1 && equals < line.length() - 1) {
+					String overboard = line.substring(0, slash);
+					String threadNumber = line.substring(slash + 1, equals);
+					// Newer entries read before have the priority over the stored ones
+					if (isOverboard(overboard) && !boards.containsKey(overboard + "/" + threadNumber)) {
+						put(overboard, threadNumber, line.substring(equals + 1));
+					}
+				}
+			}
+		}
+	}
 }

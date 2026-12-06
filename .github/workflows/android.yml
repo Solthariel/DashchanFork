@@ -9,9 +9,6 @@ on:
     tags: [ "3.1.4-experimental-*" ]
   pull_request:
     branches: [ "experimental", "3.1.4-experimental-*"]
-  pull_request_target:
-    types: [opened, edited, synchronize]
-    branches: ["3.1.4-experimental-*"]
     
 env:
   KEYSTORE_FILENAME: ${{ secrets.KEYSTORE_FILENAME }}
@@ -210,3 +207,6 @@ jobs:
           release/*.apk
           release/update/*
         fail_on_unmatched_files: true
+        # The same version can be published again: notes and APK of the existing release are replaced
+        overwrite_files: true
+        make_latest: true
