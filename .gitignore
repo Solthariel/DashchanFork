@@ -4,6 +4,7 @@
 !/AndroidManifest.xml
 !/build.gradle
 !/CHANGES-video-fixes.md
+!/CHANGES-endchan.md
 !/COPYING
 !/extensions
 !/gradle
@@ -22,4 +23,6 @@
 !/signing
 !/.github
 !/src
+!/test
+!/push-update.bat
 !/update

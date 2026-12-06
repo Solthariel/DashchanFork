@@ -1,0 +1,7 @@
+* Endchan forum is built into the application, a separate extension is not needed for it anymore
+* Endchan: correct number of replies and files in threads (it was always "5 replies")
+* Endchan: posts made from 12:00 to 12:59 are not shifted by 12 hours, links in the original post don't lead to "null", links to other boards are not replaced with the current thread
+* Endchan: attached files are sent completely, a flag without an extension doesn't break the page anymore, a clear error when IP block bypass fails
+* Video is not corrupted on seeking anymore when the server returns a part from another position
+* Links to beta.2ch.hk are opened in the application
+* Releases are published automatically by a tag, unit tests are added to the build

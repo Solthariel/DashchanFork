@@ -58,6 +58,7 @@
 				<data android:host="2ch.life" />
 				<data android:host="2ch.hk" />
 				<data android:host="2ch.pm" />
+				<data android:host="beta.2ch.hk" />
 				<data android:host="2ch.cm" />
 				<data android:host="2ch.re" />
 				<data android:host="2ch.tf" />
@@ -75,6 +76,10 @@
 				<data android:host="i.4cdn.org" />
 				<data android:host="is.4chan.org" />
 				<data android:host="is2.4chan.org" />
+				<data android:host="endchan.net" />
+				<data android:host="endchan.gg" />
+				<data android:host="endchan.org" />
+				<data android:host="endchan.xyz" />
 			</intent-filter>
 
 		</activity>

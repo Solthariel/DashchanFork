@@ -707,7 +707,7 @@ public class DrawerForm extends RecyclerView.Adapter<DrawerForm.ViewHolder> impl
 				}
 			}
 			if (searchHelpFormat == null) {
-				searchHelpFormat = new SearchHelpFormat("mobi", "307707", "https://2ch.hk/mobi/res/307707.html");
+				searchHelpFormat = new SearchHelpFormat("mobi", "307707", "https://2ch.org/mobi/res/307707.html");
 			}
 			showSearchHelp(fragmentManager, searchHelpFormat);
 			return;

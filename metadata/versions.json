@@ -611,6 +611,12 @@
 			"name": "3.1.4-experimental-1.7",
 			"date": "01.12.2026",
 			"changelog": true
+		},
+		{
+			"code": 1061,
+			"name": "3.1.4-experimental-1.8",
+			"date": "06.12.2026",
+			"changelog": true
 		}
 	]
 }

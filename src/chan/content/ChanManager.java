@@ -119,7 +119,9 @@ public class ChanManager {
 		new BuiltInChan("dvach", "2ch.org", "1.43-experimental-1.6", R.drawable.ic_custom_dvach,
 				"com.mishiranu.dashchan.chan.dvach.Dvach"),
 		new BuiltInChan("fourchan", "4chan.org", "1.27-experimental-1.4", R.drawable.ic_custom_fourchan,
-				"com.mishiranu.dashchan.chan.fourchan.Fourchan")
+				"com.mishiranu.dashchan.chan.fourchan.Fourchan"),
+		new BuiltInChan("endchan", "Endchan", "1.7-experimental-1.1", R.drawable.ic_custom_endchan,
+				"com.mishiranu.dashchan.chan.endchan.Endchan")
 	};
 
 	private static final ChanManager INSTANCE;

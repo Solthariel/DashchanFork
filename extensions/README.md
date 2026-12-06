@@ -7,11 +7,12 @@ right after installation, without separate extension packages.
 | --- | --- | --- |
 | `dvach` | 2ch.org | 1.43-experimental-1.6 |
 | `fourchan` | 4chan.org | 1.27-experimental-1.4 |
+| `endchan` | endchan.net | 1.7-experimental-1.1 |
 
 The sources are taken from [Dashchan Extensions](https://github.com/TrixiEther/Dashchan-Extensions)
 (fork by TrixiEther of [Dashchan Extensions](https://github.com/Mishiranu/Dashchan-Extensions) by Mishiranu),
 commit `0435d2b4840890525a39204c40c902580dc62d72`, directories `extensions/dvach` and `extensions/fourchan`
-(`src` and `res` only).
+(`src` and `res` only). `endchan` is taken from the master branch of the same repository (version 1.7-experimental-1.0).
 
 ## Changes relative to the upstream sources
 
@@ -21,6 +22,18 @@ commit `0435d2b4840890525a39204c40c902580dc62d72`, directories `extensions/dvach
   the text captcha and reCAPTCHA is removed together with the "full keyboard for captcha" option.
 * `fourchan`, `FourchanBoardsParser` and `FourchanRulesParser`: `chan.library.TemplateParser` is imported
   instead of `chan.text.TemplateParser`.
+
+* `endchan`, `EndchanParsing` (new class, covered by `test/com/mishiranu/dashchan/chan/endchan`):
+  * the number of posts is read from `omittedPosts`/`omittedFiles` of current LynxChan (only the old typo
+    `ommitedPosts` was read, every thread showed "5 replies"), the catalog uses `postCount`;
+  * `creation` is parsed with `HH` instead of `hh` (posts from 12:00 to 12:59 UTC were 12 hours older)
+    and with a date format per thread;
+  * links of the original post got the thread number "null", links to other boards were rewritten
+    to the current thread;
+  * a flag file name without an extension crashed the page.
+* `endchan`, `EndchanChanPerformer`: the threads array of a page is checked instead of the whole object,
+  attachments are read completely (one `read()` could leave the rest of the file as zeros), a failed IP block
+  bypass shows its error instead of "invalid response" and is attempted only once per post.
 
 Everything else is byte for byte the same as upstream.
 
@@ -51,3 +64,4 @@ Everything else is byte for byte the same as upstream.
 3. Add `R.java` to `support` with the resources used by the forum, check that resource names don't clash
    with the ones of the client.
 4. Add the hosts to the intent filter in `AndroidManifest.xml`.
+5. Run `./gradlew testReleaseUnitTest`: `BuiltInForumsTest` checks the steps 2-4.

@@ -31,6 +31,8 @@ public class ReadVideoTask extends HttpHolderTask<long[], Boolean> {
 	private final Chan chan;
 	private final Uri uri;
 	private final long start;
+	// Position of the first byte of the received part, it's written by the task thread and read by the main thread
+	private volatile long partStart;
 	private final File file;
 	private final File partialFile;
 
@@ -58,6 +60,7 @@ public class ReadVideoTask extends HttpHolderTask<long[], Boolean> {
 		this.chan = chan;
 		this.uri = uri;
 		this.start = start;
+		this.partStart = start;
 		file = CacheManager.getInstance().getMediaFile(uri, false);
 		partialFile = CacheManager.getInstance().getPartialMediaFile(uri);
 	}
@@ -109,57 +112,64 @@ public class ReadVideoTask extends HttpHolderTask<long[], Boolean> {
 				errorItem = new ErrorItem(ErrorItem.Type.DOWNLOAD);
 				return false;
 			}
-			List<String> headers = response.getHeaderFields().get("Content-Range");
-			if (headers == null || headers.size() != 1) {
-				Log.e("ReadVideoTask", "Not a partial response");
-				errorItem = new ErrorItem(ErrorItem.Type.INVALID_RESPONSE);
-				disallowRangeRequests = true;
-				return false;
-			}
-			String contentRange = headers.get(0);
-			Matcher matcher = PATTERN_BYTES.matcher(contentRange);
-			if (!matcher.matches()) {
-				Log.e("ReadVideoTask", "Invalid header: " + contentRange);
-				errorItem = new ErrorItem(ErrorItem.Type.INVALID_RESPONSE);
-				disallowRangeRequests = true;
-				return false;
-			}
-			long responseStart = Long.parseLong(matcher.group(1));
-			long responseEnd = Long.parseLong(matcher.group(2)) + 1;
-			long responseTotal = Long.parseLong(matcher.group(3));
-			if (responseEnd <= responseStart || responseTotal != responseEnd) {
-				Log.e("ReadVideoTask", "Invalid header data range");
-				errorItem = new ErrorItem(ErrorItem.Type.INVALID_RESPONSE);
-				return false;
-			}
-			if (Math.max(1, responseStart - 100000) > start) {
-				Log.e("ReadVideoTask", "Invalid data range start");
-				errorItem = new ErrorItem(ErrorItem.Type.INVALID_RESPONSE);
-				return false;
-			}
-			try (InputStream input = response.open();
-					RandomAccessFile file = new RandomAccessFile(partialFile, "rw")) {
-				file.seek(start);
-				int count;
-				long read = 0;
-				byte[] buffer = new byte[8192];
-				while ((count = input.read(buffer)) > 0) {
-					file.write(buffer, 0, count);
-					read += count;
-					notifyProgress(new long[] {read});
-				}
-			} catch (IOException e) {
-				ErrorItem.Type errorType = ReadFileTask.getErrorTypeFromExceptionAndHandle(e);
-				if (errorType != null) {
-					errorItem = new ErrorItem(errorType);
+			// The connection is released on every return, the early ones for an invalid range kept it open before
+			try {
+				List<String> headers = response.getHeaderFields().get("Content-Range");
+				if (headers == null || headers.size() != 1) {
+					Log.e("ReadVideoTask", "Not a partial response");
+					errorItem = new ErrorItem(ErrorItem.Type.INVALID_RESPONSE);
+					disallowRangeRequests = true;
 					return false;
-				} else {
-					throw response.fail(e);
 				}
+				String contentRange = headers.get(0);
+				Matcher matcher = PATTERN_BYTES.matcher(contentRange);
+				if (!matcher.matches()) {
+					Log.e("ReadVideoTask", "Invalid header: " + contentRange);
+					errorItem = new ErrorItem(ErrorItem.Type.INVALID_RESPONSE);
+					disallowRangeRequests = true;
+					return false;
+				}
+				long responseStart = Long.parseLong(matcher.group(1));
+				long responseEnd = Long.parseLong(matcher.group(2)) + 1;
+				long responseTotal = Long.parseLong(matcher.group(3));
+				if (responseEnd <= responseStart || responseTotal != responseEnd) {
+					Log.e("ReadVideoTask", "Invalid header data range");
+					errorItem = new ErrorItem(ErrorItem.Type.INVALID_RESPONSE);
+					return false;
+				}
+				// The server may start the part a little earlier than requested, but never later: the condition was
+				// inverted and a part which started later was accepted and written at the wrong position
+				if (!ResumableDownload.isAcceptablePartStart(start, responseStart)) {
+					Log.e("ReadVideoTask", "Invalid data range start");
+					errorItem = new ErrorItem(ErrorItem.Type.INVALID_RESPONSE);
+					return false;
+				}
+				try (InputStream input = response.open();
+						RandomAccessFile file = new RandomAccessFile(partialFile, "rw")) {
+					// The first byte of the response is the byte "responseStart" of the file, not "start"
+					partStart = responseStart;
+					file.seek(responseStart);
+					int count;
+					long read = 0;
+					byte[] buffer = new byte[8192];
+					while ((count = input.read(buffer)) > 0) {
+						file.write(buffer, 0, count);
+						read += count;
+						notifyProgress(new long[] {read});
+					}
+				} catch (IOException e) {
+					ErrorItem.Type errorType = ReadFileTask.getErrorTypeFromExceptionAndHandle(e);
+					if (errorType != null) {
+						errorItem = new ErrorItem(errorType);
+						return false;
+					} else {
+						throw response.fail(e);
+					}
+				}
+				return true;
 			} finally {
 				response.cleanupAndDisconnect();
 			}
-			return true;
 		} catch (ExtensionException | HttpException | InvalidResponseException e) {
 			errorItem = e.getErrorItemAndHandle();
 			return false;
@@ -284,7 +294,7 @@ public class ReadVideoTask extends HttpHolderTask<long[], Boolean> {
 	@Override
 	protected void onProgress(long[] values) {
 		if (start > 0) {
-			callback.onReadVideoRangeUpdate(start, start + values[0]);
+			callback.onReadVideoRangeUpdate(partStart, partStart + values[0]);
 		} else {
 			callback.onReadVideoProgressUpdate(values[0], values[1]);
 		}

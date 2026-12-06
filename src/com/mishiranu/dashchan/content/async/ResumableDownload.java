@@ -96,6 +96,18 @@ final class ResumableDownload {
 		return range != null && range[0] == position && range[1] + 1 == total && range[2] == total;
 	}
 
+	// How much earlier than requested a server may start a part of the file
+	static final long MAX_PART_START_ADVANCE = 100000;
+
+	/**
+	 * A part requested from "requestedStart" may begin a little earlier (the extra bytes are written over the same
+	 * bytes of the file), but not later: a gap would be left in the file.
+	 */
+	static boolean isAcceptablePartStart(long requestedStart, long responseStart) {
+		return responseStart >= 0 && responseStart <= requestedStart
+				&& requestedStart - responseStart <= MAX_PART_START_ADVANCE;
+	}
+
 	static int getRetryDelay(int failedAttempts) {
 		return RETRY_DELAYS[Math.min(failedAttempts, RETRY_DELAYS.length - 1)];
 	}

@@ -9,7 +9,7 @@ Android client for imageboards.
 
 Fork of [DashchanFork](https://github.com/TrixiEther/DashchanFork) by [TrixiEther](https://github.com/TrixiEther),
 which itself is a fork of [Dashchan](https://github.com/Mishiranu/Dashchan) by [Mishiranu](https://github.com/Mishiranu).
-This fork reworks the video player and builds FFmpeg and the 2ch and 4chan forums into the APK,
+This fork reworks the video player and builds FFmpeg and the 2ch, 4chan and Endchan forums into the APK,
 so the client works right after installation without the Dashchan Webm library and without extensions for these forums.
 
 ## Features
@@ -34,6 +34,16 @@ so the client works right after installation without the Dashchan Webm library a
 <img src="metadata/en-US/images/phoneScreenshots/7.png" width="20%" />
 <img src="metadata/en-US/images/phoneScreenshots/8.png" width="20%" />
 </p>
+
+## Changes in 3.1.4-experimental-1.8
+
+* Endchan forum is built into the client, a separate extension is not needed for it anymore
+* Endchan: correct number of replies and files in threads (it was always "5 replies"), correct time of posts made from 12:00 to 12:59, fixed links in original posts, sending of attachments and IP block bypass errors
+* Fixed corrupted video after seeking when the server returns a part from another position
+* Links to beta.2ch.hk are opened in the client
+* Releases are published automatically by a tag, unit tests run in the build
+
+Details are in [CHANGES-endchan.md](CHANGES-endchan.md) (in Russian).
 
 ## Changes in 3.1.4-experimental-1.7
 
